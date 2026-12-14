@@ -1,0 +1,25 @@
+const DEFAULT_API_BASE_URL = 'http://localhost:3000/api';
+const DEFAULT_TERMS_URL = '/legal/terminos';
+const DEFAULT_PRIVACY_URL = '/legal/privacidad';
+
+function parseList(value: string | undefined): string[] {
+  return (value ?? '')
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+}
+
+/**
+ * Variables de entorno tipadas. Nunca leas import.meta.env fuera de este archivo.
+ * Todo lo que empieza con VITE_ termina en el bundle público: nunca pongas secretos aquí.
+ */
+export const env = {
+  apiUrl: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL,
+  useMocks: (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true',
+  /** Proveedores OAuth/OIDC habilitados en el backend, p. ej. "google,microsoft". */
+  oauthProviders: parseList(import.meta.env.VITE_OAUTH_PROVIDERS),
+  legal: {
+    termsUrl: import.meta.env.VITE_TERMS_URL || DEFAULT_TERMS_URL,
+    privacyUrl: import.meta.env.VITE_PRIVACY_URL || DEFAULT_PRIVACY_URL,
+  },
+} as const;
