@@ -1,4 +1,5 @@
-const DEFAULT_API_BASE_URL = 'http://localhost:3000/api';
+/** Relativa: en desarrollo la atiende el proxy de Vite; en producción front y API comparten origen. */
+const DEFAULT_API_BASE_URL = '/api/v1';
 const DEFAULT_TERMS_URL = '/legal/terminos';
 const DEFAULT_PRIVACY_URL = '/legal/privacidad';
 

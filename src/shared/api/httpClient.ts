@@ -9,10 +9,10 @@ const CSRF_COOKIE_NAME = 'XSRF-TOKEN';
 const CSRF_HEADER_NAME = 'X-XSRF-TOKEN';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-function readErrorCode(details: unknown): string | undefined {
-  if (typeof details === 'object' && details !== null && 'code' in details) {
-    const { code } = details as ApiErrorBody;
-    return typeof code === 'string' ? code : undefined;
+function readStringMember(details: unknown, member: keyof ApiErrorBody): string | undefined {
+  if (typeof details === 'object' && details !== null && member in details) {
+    const value = (details as Record<string, unknown>)[member];
+    return typeof value === 'string' ? value : undefined;
   }
   return undefined;
 }
@@ -20,13 +20,16 @@ function readErrorCode(details: unknown): string | undefined {
 export class ApiError extends Error {
   readonly status: number;
   readonly code?: string;
+  /** Identificador de la petición en el backend (Problem Details), útil para soporte. */
+  readonly requestId?: string;
   readonly details?: unknown;
 
   constructor(status: number, message: string, details?: unknown) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
-    this.code = readErrorCode(details);
+    this.code = readStringMember(details, 'code');
+    this.requestId = readStringMember(details, 'requestId');
     this.details = details;
   }
 
@@ -103,7 +106,9 @@ async function send(path: string, { params, body, headers, method = 'GET', ...in
       // Envía las cookies HttpOnly de sesión. El backend debe permitir CORS con credenciales.
       credentials: 'include',
       headers: {
-        'Content-Type': 'application/json',
+        Accept: 'application/json, application/problem+json',
+        // Solo con cuerpo: el backend rechaza (400) un Content-Type JSON con el cuerpo vacío.
+        ...(body === undefined ? {} : { 'Content-Type': 'application/json' }),
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(csrfToken ? { [CSRF_HEADER_NAME]: csrfToken } : {}),
         ...headers,
@@ -133,7 +138,9 @@ async function request<T>(path: string, { skipAuthRefresh = false, ...options }:
 
   if (!response.ok) {
     const details: unknown = await response.json().catch(() => undefined);
-    const message = (details as ApiErrorBody | undefined)?.message ?? response.statusText;
+    // RFC 9457: `detail` explica el error; `title` y statusText son el respaldo.
+    const message =
+      readStringMember(details, 'detail') ?? readStringMember(details, 'title') ?? response.statusText;
     throw new ApiError(response.status, message, details);
   }
 

@@ -65,6 +65,15 @@ src/
 
 ## Conectar el backend real
 
-- Pon `VITE_USE_MOCKS=false` y `VITE_API_BASE_URL` en `.env` (`VITE_API_URL` sigue funcionando por compatibilidad).
+- Levanta el backend (`backAlexia`, `pnpm dev`, puerto 3000) y pon `VITE_USE_MOCKS=false` en `.env`.
+- `VITE_API_BASE_URL=/api/v1` (relativa). En desarrollo el proxy de Vite reenvía `/api` a
+  `API_PROXY_TARGET` (por defecto `http://localhost:3000`), así front y API comparten origen y las
+  cookies de sesión funcionan sin CORS. En producción ambos se sirven desde el mismo origen.
+- Errores: el backend responde RFC 9457 (`application/problem+json`). `ApiError.code` es lo que
+  debe usar la UI para decidir qué mostrar; `ApiError.message` trae el `detail` técnico (inglés) y
+  `ApiError.requestId` sirve para soporte.
+- Contrato: `pnpm api:generate` (con el backend corriendo) regenera
+  `src/shared/api/generated/openapi.ts` desde su OpenAPI. Tipa los adaptadores `*.http.ts` con
+  `ApiResponseBody` / `ApiRequestBody` de `@shared/api` y commitea el archivo generado.
 - Tus endpoints de listado deben responder `{ items: T[], total: number }` y aceptar `page`, `pageSize` y `search`.
 - Autenticación: sigue [src/features/auth/README.md](src/features/auth/README.md#conectar-el-backend) (cookies HttpOnly, CSRF, refresh y endpoints `/auth/*`).

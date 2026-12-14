@@ -10,9 +10,19 @@ export interface Paginated<T> {
   total: number;
 }
 
-/** Forma esperada del cuerpo de error que devuelve el backend. */
+/**
+ * Cuerpo de error del backend: RFC 9457 Problem Details (`application/problem+json`).
+ * `code` es el identificador estable con el que debe decidir el front; `detail` es texto técnico
+ * en inglés (no mostrarlo tal cual al usuario); `requestId` sirve para que soporte encuentre el log.
+ */
 export interface ApiErrorBody {
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
+  instance?: string;
   code?: string;
-  message?: string;
-  fields?: Record<string, string>;
+  requestId?: string;
+  /** Solo en errores de validación (400/422): un elemento por campo inválido. */
+  errors?: { field: string; message: string }[];
 }

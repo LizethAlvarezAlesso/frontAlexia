@@ -12,7 +12,7 @@ import tseslint from 'typescript-eslint';
  *   - Una feature solo puede usar otra a través de su index.ts (@features/x).
  */
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules'] },
+  { ignores: ['dist', 'node_modules', 'src/shared/api/generated'] },
   {
     files: ['**/*.{ts,tsx}'],
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
