@@ -15,6 +15,8 @@ function parseList(value: string | undefined): string[] {
  * Todo lo que empieza con VITE_ termina en el bundle público: nunca pongas secretos aquí.
  */
 export const env = {
+  /** Servidor de desarrollo y pruebas; `false` en el build de producción. */
+  isDev: import.meta.env.DEV,
   apiUrl: import.meta.env.VITE_API_BASE_URL || import.meta.env.VITE_API_URL || DEFAULT_API_BASE_URL,
   useMocks: (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true',
   /** Proveedores OAuth/OIDC habilitados en el backend, p. ej. "google,microsoft". */

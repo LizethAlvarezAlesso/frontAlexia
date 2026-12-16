@@ -26,6 +26,7 @@ features/auth/
 ├── layouts/      AuthLayout: layout responsivo que permanece montado entre pantallas
 ├── pages/        Composición: conectan hooks con formularios y estados de resultado
 ├── AuthProvider  Conecta la sesión con shared/api (refresh ante 401 y sesión expirada)
+├── query-keys.ts Llaves de caché de la sesión
 ├── constants.ts  Rutas, parámetros, textos del panel de marca y tiempos
 ├── routes.tsx    Rutas lazy
 └── index.ts      API pública: AuthProvider, useAuth, authRoutes, AUTH_ROUTES, buildLoginUrl, tipos
@@ -46,11 +47,13 @@ Componentes reutilizables en `shared/ui`: `FormTextField`, `FormPasswordField`, 
 
 ## Conectar el backend
 
-1. En `.env`: `VITE_USE_MOCKS=false` y `VITE_API_BASE_URL=https://api.alexia.dev`.
-2. Implementa los endpoints que documenta `api/auth.http.ts`. Errores con el cuerpo `{ code, message }` y los códigos de `AuthErrorCode` (`types.ts`).
-3. Sesión: cookie **HttpOnly + Secure + SameSite** emitida en `/auth/login` y renovada en `/auth/refresh`. Si además devuelves `accessToken`, se guarda solo en memoria.
-4. CORS con credenciales (`Access-Control-Allow-Credentials: true` y origen explícito), porque `httpClient` usa `credentials: 'include'`.
-5. CSRF: si el backend emite la cookie `XSRF-TOKEN`, `httpClient` la reenvía en la cabecera `X-XSRF-TOKEN` en POST/PUT/PATCH/DELETE.
-6. `/auth/forgot-password` debe responder igual exista o no el correo. `/auth/login` debe responder 401 genérico.
-7. OAuth/OIDC: implementa `GET /auth/oauth/:provider?redirect_to=…` en el backend y habilítalo con `VITE_OAUTH_PROVIDERS=google,microsoft`. Hasta entonces los botones aparecen deshabilitados.
-8. La política de contraseñas (`utils/password.utils.ts`: mínimo 15 caracteres, sin reglas de composición, bloqueo de contraseñas comunes) debe coincidir con la del backend, que es la que manda. Rate limiting, hashing y validación de sesión son responsabilidad del backend.
+Conectado a backAlexia (su ADR-014): correo y contraseña ya funcionan; Microsoft llegará como redirección al backend.
+
+1. En `.env`: `VITE_USE_MOCKS=false` y `VITE_API_BASE_URL=/api/v1` (el proxy de Vite reenvía `/api` al backend).
+2. Endpoints usados por `api/auth.http.ts`: `POST /auth/login`, `GET /auth/me`, `POST /auth/logout`. Los tipos salen del OpenAPI (`pnpm api:generate`).
+3. Sesión: cookie **HttpOnly + Secure + SameSite=Lax** que emite el backend. No hay token en el navegador ni `/auth/refresh`: el servidor renueva la sesión y un 401 significa que terminó.
+4. CSRF: el backend emite `XSRF-TOKEN` y `httpClient` la reenvía en `X-XSRF-TOKEN` en POST/PUT/PATCH/DELETE.
+5. Permisos: el backend envía `admin.users.read`; `toPermission` los traduce a `users:read` (se quita `admin.` y la última parte es la acción).
+6. Errores: `INVALID_CREDENTIALS`, `ACCOUNT_LOCKED` (se muestra como demasiados intentos) y `ACCOUNT_NOT_ACTIVE`.
+7. Registro, recuperación y verificación de correo todavía no tienen endpoint: con el backend real responden "pendiente de integración".
+8. La política de contraseñas del backend exige al menos 12 caracteres; `utils/password.utils.ts` pide 15 para las pantallas de alta. El backend es el que manda.

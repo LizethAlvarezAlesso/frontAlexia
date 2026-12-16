@@ -35,13 +35,18 @@ export const motion = {
     field: 180,
     page: 350,
     enter: 400,
+    /** Expandir y colapsar el menú lateral. */
+    layout: 220,
+    /** Entrada del contenido al cambiar de módulo. */
+    module: 220,
+    hover: 150,
   },
   easing: {
     out: 'cubic-bezier(0.22, 1, 0.36, 1)',
     inOut: 'cubic-bezier(0.65, 0, 0.35, 1)',
   },
   /** Desplazamientos de entrada; en móvil se reducen. */
-  distance: { enter: 12, page: 24, pageCompact: 8 },
+  distance: { enter: 12, page: 24, pageCompact: 8, module: 8 },
 } as const;
 
 export const elevation = {
@@ -57,6 +62,9 @@ export const gradients = {
   brand: `linear-gradient(135deg, ${brandColors.primaryLight} 0%, ${brandColors.primary} 55%, ${brandColors.primaryDark} 100%)`,
   brandPanel: `radial-gradient(120% 80% at 0% 0%, rgba(107, 78, 255, 0.32) 0%, rgba(11, 16, 38, 0) 60%),
     radial-gradient(90% 70% at 100% 100%, rgba(139, 92, 246, 0.28) 0%, rgba(11, 16, 38, 0) 55%),
+    ${brandColors.backgroundDark}`,
+  /** Panel de marca en versión discreta, para superficies de trabajo como el menú lateral. */
+  sidebar: `radial-gradient(140% 40% at 0% 0%, rgba(107, 78, 255, 0.22) 0%, rgba(11, 16, 38, 0) 70%),
     ${brandColors.backgroundDark}`,
   glowPrimary: 'radial-gradient(circle, rgba(107, 78, 255, 0.55) 0%, rgba(107, 78, 255, 0) 70%)',
   glowSecondary: 'radial-gradient(circle, rgba(167, 139, 250, 0.4) 0%, rgba(167, 139, 250, 0) 70%)',
@@ -75,6 +83,10 @@ export const layout = {
   authFormMaxWidth: 420,
   authFormMaxWidthTablet: 440,
   touchTarget: 44,
+  sidebarWidth: 256,
+  sidebarCollapsedWidth: 72,
+  headerHeight: 64,
+  contentMaxWidth: 1600,
 } as const;
 
 /** Texto sobre el panel oscuro de marca (contraste AA sobre backgroundDark). */

@@ -1,7 +1,13 @@
 // API pública del design system. Importa siempre desde '@shared/ui'.
-export { DataTable, type DataTableColumn, type DataTableProps } from './DataTable/DataTable';
+export * from './DataTable';
 export { EmptyState } from './EmptyState/EmptyState';
-export { PageHeader } from './PageHeader/PageHeader';
+export { PageHeader, type PageHeaderProps } from './PageHeader/PageHeader';
+export { ModulePageLayout, type ModulePageLayoutProps } from './ModulePageLayout/ModulePageLayout';
+export { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs/Breadcrumbs';
+export { StatCard, type StatCardProps, type TrendDirection } from './StatCard/StatCard';
+export { StatusChip, type StatusChipProps, type StatusTone } from './StatusChip/StatusChip';
+export { DemoDataChip } from './DemoDataChip/DemoDataChip';
+export { RowActionsMenu, type RowAction } from './RowActionsMenu/RowActionsMenu';
 export { ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
 export { SearchField } from './SearchField/SearchField';
 export { NotFoundPage } from './NotFoundPage/NotFoundPage';
@@ -11,6 +17,10 @@ export { FormPasswordField, type FormPasswordFieldProps } from './form/FormPassw
 export { FormCheckbox, type FormCheckboxProps } from './form/FormCheckbox';
 export { FormSelect, type SelectOption } from './form/FormSelect';
 export { LoadingButton, type LoadingButtonProps } from './buttons/LoadingButton';
+export { ErrorState, type ErrorStateKind, type ErrorStateProps } from './feedback/ErrorState';
+export { LoadingState } from './feedback/LoadingState';
+export { PageSkeleton } from './feedback/PageSkeleton';
 export { ErrorAlert, type ErrorAlertProps } from './feedback/ErrorAlert';
 export { ResultState, type ResultStateProps, type ResultStatus } from './feedback/ResultState';
+export { TechBackdrop, type TechBackdropProps } from './branding/TechBackdrop';
 export { AlexiaLogo, type AlexiaLogoProps } from './branding/AlexiaLogo';

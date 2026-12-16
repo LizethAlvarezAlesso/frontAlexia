@@ -1,3 +1,11 @@
+import type { Role } from './types';
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Administrador',
+  editor: 'Editor',
+  viewer: 'Consulta',
+};
+
 export const AUTH_BASE_PATH = '/auth';
 
 export const AUTH_ROUTES = {

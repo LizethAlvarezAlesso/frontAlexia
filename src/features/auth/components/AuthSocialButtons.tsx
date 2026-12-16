@@ -28,8 +28,8 @@ function MicrosoftMark() {
 }
 
 const PROVIDERS: { id: OAuthProvider; label: string; icon: ReactNode }[] = [
-  { id: 'google', label: 'Google', icon: <GoogleMark /> },
   { id: 'microsoft', label: 'Microsoft', icon: <MicrosoftMark /> },
+  { id: 'google', label: 'Google', icon: <GoogleMark /> },
 ];
 
 interface AuthSocialButtonsProps {

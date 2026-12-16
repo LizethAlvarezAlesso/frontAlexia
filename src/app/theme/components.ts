@@ -200,5 +200,18 @@ export const components: Components<Theme> = {
   },
   MuiDialog: {
     defaultProps: { fullWidth: true, maxWidth: 'sm' },
+    styleOverrides: {
+      paper: ({ theme }) => ({ borderRadius: theme.alexia.radius.md }),
+    },
+  },
+  MuiMenu: {
+    styleOverrides: {
+      paper: ({ theme }) => ({ borderRadius: theme.alexia.radius.md, boxShadow: theme.alexia.elevation.lg }),
+    },
+  },
+  MuiTooltip: {
+    styleOverrides: {
+      tooltip: ({ theme }) => ({ borderRadius: theme.alexia.radius.sm, fontSize: '0.75rem', padding: theme.spacing(0.75, 1.25) }),
+    },
   },
 };

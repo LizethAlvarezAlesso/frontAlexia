@@ -1,0 +1,53 @@
+import { Navigate, type RouteObject } from 'react-router';
+import { AdminLayout, ModuleErrorFallback } from '@layouts/AdminLayout';
+import { applicationsRoutes } from '@features/applications';
+import { authRoutes } from '@features/auth';
+import { clientsRoutes } from '@features/clients';
+import { dashboardRoutes } from '@features/dashboard';
+import { moduleFallbackRoute, modulesRoutes } from '@features/modules';
+import { rolesRoutes } from '@features/roles';
+import { usersRoutes } from '@features/users';
+import { NotFoundPage } from '@shared/ui';
+import { PrivateRoute } from './PrivateRoute';
+import { RootErrorFallback } from './RootErrorFallback';
+
+/**
+ * Cada feature exporta sus propias rutas; aquí solo se ensamblan.
+ * Para agregar un módulo nuevo: crea features/<modulo>/routes.tsx,
+ * expórtalo en su index.ts y agrégalo a la lista de abajo.
+ */
+export const appRoutes: RouteObject[] = [
+  {
+    // Última red: errores en el login o en el propio layout.
+    errorElement: <RootErrorFallback />,
+    children: [
+      ...authRoutes,
+      {
+        element: <PrivateRoute />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              {
+                // Si una página falla, el error se muestra dentro del layout.
+                errorElement: <ModuleErrorFallback />,
+                children: [
+                  { index: true, element: <Navigate to="/dashboard" replace /> },
+                  ...dashboardRoutes,
+                  ...applicationsRoutes,
+                  ...clientsRoutes,
+                  ...usersRoutes,
+                  ...modulesRoutes,
+                  ...rolesRoutes,
+                  // Módulos del catálogo que aún no tienen pantalla: siempre al final.
+                  moduleFallbackRoute,
+                ],
+              },
+            ],
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+];

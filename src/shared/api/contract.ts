@@ -5,7 +5,7 @@ import type { paths } from './generated/openapi';
  * (necesita el backend corriendo en local). No edites `generated/` a mano: regenera y commitea.
  *
  * Uso en un adaptador http:
- *   type ClienteDto = ApiResponseBody<'/api/v1/clientes/{id}', 'get'>;
+ *   type ClientResponse = ApiResponseBody<'/api/v1/clients/{id}', 'get'>;
  */
 export type ApiPaths = paths;
 

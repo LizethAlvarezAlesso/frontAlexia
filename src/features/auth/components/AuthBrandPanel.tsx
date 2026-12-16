@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { AlexiaLogo } from '@shared/ui';
+import { AlexiaLogo, TechBackdrop } from '@shared/ui';
 import { fadeInUp } from '@shared/theme';
 import { BRAND_COPY, type BrandVariant } from '../constants';
-import { AuthTechBackdrop } from './AuthTechBackdrop';
 
 interface AuthBrandPanelProps {
   variant: BrandVariant;
@@ -33,7 +32,7 @@ export function AuthBrandPanel({ variant, compact = false }: AuthBrandPanelProps
         py: compact ? 4 : { md: 5, lg: 6 },
       })}
     >
-      <AuthTechBackdrop simplified={compact} />
+      <TechBackdrop simplified={compact} />
 
       <AlexiaLogo tone="onDark" size={compact ? 'sm' : 'md'} />
 

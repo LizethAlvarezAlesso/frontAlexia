@@ -1,5 +1,7 @@
 import { ApiError, simulateLatency } from '@shared/api';
-import type { User } from '../types';
+import type { Permission } from '@shared/lib';
+import { ROLE_LABELS } from '../constants';
+import type { Role, User } from '../types';
 import type { AuthRepository } from './auth.repository';
 
 /**
@@ -28,6 +30,40 @@ export const MOCK_TOKENS = {
   valid: 'demo-valid',
   expired: 'demo-expired',
 } as const;
+
+/** Permisos de ejemplo por rol. En producción los resuelve el backend. */
+const VIEWER_PERMISSIONS: Permission[] = ['applications:read', 'clients:read', 'reports:read'];
+const EDITOR_PERMISSIONS: Permission[] = [
+  ...VIEWER_PERMISSIONS,
+  'clients:create',
+  'clients:update',
+  'projects:read',
+  'ai-agents:read',
+  'analytics:read',
+];
+const MOCK_PERMISSIONS: Record<Role, Permission[]> = {
+  viewer: VIEWER_PERMISSIONS,
+  editor: EDITOR_PERMISSIONS,
+  admin: [
+    ...EDITOR_PERMISSIONS,
+    'clients:delete',
+    'users:read',
+    'users:create',
+    'modules:read',
+    'modules:manage',
+    'roles:read',
+    'roles:manage',
+    'permissions:read',
+    'organizations:read',
+    'audit:read',
+    'settings:read',
+  ],
+};
+
+const withPermissions = (user: User): User => {
+  const role = user.role ?? 'viewer';
+  return { ...user, roleNames: [ROLE_LABELS[role]], permissions: MOCK_PERMISSIONS[role] };
+};
 
 const SESSION_KEY = 'alexia.mock.session';
 const LATENCY_MS = 700;
@@ -69,7 +105,7 @@ const sessionStore = {
   read(): User | null {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY) ?? localStorage.getItem(SESSION_KEY);
-      return raw ? (JSON.parse(raw) as User) : null;
+      return raw ? withPermissions(JSON.parse(raw) as User) : null;
     } catch {
       return null;
     }
@@ -100,7 +136,7 @@ export const authMock: AuthRepository = {
       throw new ApiError(401, 'Invalid credentials', { code: 'INVALID_CREDENTIALS' });
     }
     sessionStore.write(account.user, rememberMe);
-    return { user: account.user };
+    return { user: withPermissions(account.user) };
   },
 
   async register({ fullName, email, password }) {
