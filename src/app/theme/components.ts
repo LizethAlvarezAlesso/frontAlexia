@@ -10,11 +10,23 @@ const fieldTransition = (theme: Theme, properties: string[]) =>
     easing: theme.alexia.motion.easing.out,
   });
 
+/** Transición de color al cambiar de modo o de paleta (200 ms; nunca `all`). */
+const colorTransition = (theme: Theme) =>
+  theme.transitions.create(['background-color', 'color', 'border-color'], {
+    duration: 200,
+    easing: theme.alexia.motion.easing.out,
+  });
+
 /** Estilos por defecto de los componentes MUI para toda la app. */
 export const components: Components<Theme> = {
   MuiCssBaseline: {
     styleOverrides: {
-      body: { WebkitFontSmoothing: 'antialiased', MozOsxFontSmoothing: 'grayscale' },
+      body: ({ theme }: { theme: Theme }) => ({
+        WebkitFontSmoothing: 'antialiased',
+        MozOsxFontSmoothing: 'grayscale',
+        // Cambio de modo o de paleta: los colores se funden, sin mover el layout.
+        transition: colorTransition(theme),
+      }),
       // Garantía global: ninguna animación o transición se reproduce con movimiento reducido.
       [REDUCED_MOTION_QUERY]: {
         '*, *::before, *::after': {
@@ -47,7 +59,7 @@ export const components: Components<Theme> = {
       contained: ({ theme }) => ({
         '&.MuiButton-colorPrimary:hover': {
           backgroundColor: vars(theme).palette.primary.main,
-          boxShadow: theme.alexia.elevation.primary,
+          boxShadow: `0 10px 24px -8px ${theme.alpha(vars(theme).palette.primary.main, 0.6)}`,
           transform: 'translateY(-1px)',
         },
         '&.MuiButton-colorPrimary:active:not(.Mui-disabled)': { transform: 'translateY(0) scale(0.98)', boxShadow: 'none' },
@@ -94,7 +106,7 @@ export const components: Components<Theme> = {
         '&:hover:not(.Mui-disabled):not(.Mui-error):not(.Mui-focused) .MuiOutlinedInput-notchedOutline': {
           borderColor: vars(theme).palette.primary.light,
         },
-        '&.Mui-focused': { boxShadow: theme.alexia.elevation.focusRing },
+        '&.Mui-focused': { boxShadow: `0 0 0 4px ${theme.alpha(vars(theme).palette.primary.main, 0.18)}` },
         '&.Mui-focused .MuiOutlinedInput-notchedOutline': { borderWidth: 1, borderColor: vars(theme).palette.primary.main },
         '&.Mui-error.Mui-focused': { boxShadow: theme.alexia.elevation.errorRing },
         '& .MuiInputAdornment-positionStart': {
@@ -190,7 +202,10 @@ export const components: Components<Theme> = {
   MuiPaper: {
     defaultProps: { elevation: 0 },
     styleOverrides: {
-      root: ({ theme }) => ({ border: `1px solid ${vars(theme).palette.divider}` }),
+      root: ({ theme }) => ({
+        border: `1px solid ${vars(theme).palette.divider}`,
+        transition: [colorTransition(theme), theme.transitions.create('box-shadow')].join(','),
+      }),
     },
   },
   MuiTableCell: {

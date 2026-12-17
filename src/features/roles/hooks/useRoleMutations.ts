@@ -21,7 +21,7 @@ export function useCreateRole() {
 export function useUpdateRole() {
   const invalidate = useInvalidateRoles();
   return useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: RoleChanges }) => rolesApi.update(id, changes),
+    mutationFn: ({ id, changes }: { id: number; changes: RoleChanges }) => rolesApi.update(id, changes),
     onSuccess: invalidate,
   });
 }
@@ -29,7 +29,7 @@ export function useUpdateRole() {
 export function useDeleteRole() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => rolesApi.remove(id),
+    mutationFn: (id: number) => rolesApi.remove(id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: rolesQueryKeys.all }),
   });
 }

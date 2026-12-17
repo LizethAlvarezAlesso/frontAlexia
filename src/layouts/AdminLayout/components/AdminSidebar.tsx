@@ -3,16 +3,35 @@ import Drawer from '@mui/material/Drawer';
 import Link from '@mui/material/Link';
 import type { Theme } from '@mui/material/styles';
 import { Link as RouterLink } from 'react-router';
-import { AlexiaLogo } from '@shared/ui';
+import { AlexiaLogo, TechBackdrop } from '@shared/ui';
 import type { NavigationSection } from '../types/navigation.types';
+import { SidebarExpansionContext, useSidebarExpansionState } from '../hooks/useSidebarExpansion';
 import { SidebarNavGroup } from './SidebarNavGroup';
 
-/** Identidad oscura del login. La clase `dark` fija ese esquema aunque la app esté en modo claro. */
-const surfaceStyles = (theme: Theme) => ({
-  colorScheme: 'dark',
-  color: theme.alexia.onDarkText.primary,
-  background: theme.alexia.gradients.sidebar,
-});
+/**
+ * Superficie oscura del menú en ambos modos, con el mismo fondo tecnológico de la bienvenida
+ * (`palette.brandSurface` + `TechBackdrop`). La clase `dark` fija ese esquema para sus controles.
+ * El color sólido se declara aparte: el texto nunca depende de que cargue el degradado.
+ */
+const surfaceStyles = (theme: Theme) => {
+  const { sidebar, brandSurface } = (theme.vars ?? theme).palette;
+  // Sin `position`: la columna es sticky y el panel móvil es fixed; ambos contienen el fondo.
+  return {
+    isolation: 'isolate',
+    overflow: 'hidden',
+    colorScheme: 'dark',
+    color: sidebar.text,
+    background: brandSurface.background,
+    backgroundColor: sidebar.background,
+    borderRight: `1px solid ${sidebar.divider}`,
+  } as const;
+};
+
+/**
+ * Ondas en la franja inferior y fondo a media intensidad: el menú es una superficie de trabajo y el
+ * texto debe mantener contraste AA aun con los brillos que se desplazan.
+ */
+const SIDEBAR_WAVE_AREA = { top: '78%', height: '16%' };
 
 interface SidebarContentProps {
   sections: NavigationSection[];
@@ -21,8 +40,10 @@ interface SidebarContentProps {
 }
 
 function SidebarContent({ sections, isCollapsed, onNavigate }: SidebarContentProps) {
+  // Un solo estado para todo el menú: al abrir un módulo se cierra el de su mismo nivel.
+  const expansion = useSidebarExpansionState();
   return (
-    <>
+    <SidebarExpansionContext value={expansion}>
       <Box
         sx={(theme) => ({
           display: 'flex',
@@ -56,7 +77,7 @@ function SidebarContent({ sections, isCollapsed, onNavigate }: SidebarContentPro
           <SidebarNavGroup key={section.id} section={section} isCollapsed={isCollapsed} onNavigate={onNavigate} />
         ))}
       </Box>
-    </>
+    </SidebarExpansionContext>
   );
 }
 
@@ -93,6 +114,7 @@ export function AdminSidebar({ sections, hasRail, isCollapsed, isDrawerOpen, onC
             }),
           ]}
         >
+          <TechBackdrop waveArea={SIDEBAR_WAVE_AREA} intensity="subtle" />
           <SidebarContent sections={sections} isCollapsed={isCollapsed} />
         </Box>
       )}
@@ -105,11 +127,12 @@ export function AdminSidebar({ sections, hasRail, isCollapsed, isDrawerOpen, onC
             'aria-label': 'Menú',
             sx: [
               surfaceStyles,
-              (theme) => ({ border: 0, width: theme.alexia.layout.sidebarWidth, maxWidth: 'calc(100vw - 56px)' }),
+              (theme) => ({ borderTop: 0, borderBottom: 0, borderLeft: 0, width: theme.alexia.layout.sidebarWidth, maxWidth: 'calc(100vw - 56px)' }),
             ],
           },
         }}
       >
+        <TechBackdrop waveArea={SIDEBAR_WAVE_AREA} intensity="subtle" />
         <SidebarContent sections={sections} isCollapsed={false} onNavigate={onCloseDrawer} />
       </Drawer>
     </>

@@ -21,7 +21,12 @@ const FEATURE_DEPENDENCIES = {
   dashboard: ['auth'],
   modules: ['auth'],
   roles: ['auth'],
-  users: ['auth'],
+  // Permisos por rol: el ícono de cada módulo (aprobado el 2026-12-17).
+  permissions: ['auth', 'modules'],
+  // Grupos de seguridad: permisos y sesión (aprobado el 2026-12-17).
+  'security-groups': ['auth'],
+  // Alta de usuario con roles: lista los roles activos (aprobado el 2026-12-16).
+  users: ['auth', 'roles'],
 };
 
 /** Features que el layout puede mostrar. */

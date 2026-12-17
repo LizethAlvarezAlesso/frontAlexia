@@ -31,7 +31,7 @@ describe('kindOf', () => {
   it('distingue padre, único e hijo', () => {
     expect(kindOf({ type: 'GROUP', parentId: null })).toBe('parent');
     expect(kindOf({ type: 'PAGE', parentId: null })).toBe('single');
-    expect(kindOf({ type: 'PAGE', parentId: 'x' })).toBe('child');
+    expect(kindOf({ type: 'PAGE', parentId: 7 })).toBe('child');
   });
 });
 

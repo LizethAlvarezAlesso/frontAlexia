@@ -3,14 +3,16 @@ import { roleSchema, roleFormDefaults } from '../schemas/role.schema';
 import type { PermissionOption } from '../types';
 import { groupByModule, toRoleCode } from '../utils/role.utils';
 
-const option = (moduleId: string, id: string): PermissionOption => ({
-  id,
-  code: `${moduleId}.${id}`,
-  name: id,
-  action: id,
-  moduleId,
-  moduleCode: moduleId,
-  moduleName: moduleId.toUpperCase(),
+const MODULE_IDS: Record<string, number> = { a: 1, b: 2 };
+let nextId = 1;
+const option = (moduleCode: string, action: string): PermissionOption => ({
+  id: nextId++,
+  code: `${moduleCode}.${action}`,
+  name: action,
+  action,
+  moduleId: MODULE_IDS[moduleCode] ?? 0,
+  moduleCode,
+  moduleName: moduleCode.toUpperCase(),
   grantable: true,
 });
 
@@ -25,7 +27,7 @@ describe('toRoleCode', () => {
 describe('groupByModule', () => {
   it('agrupa por módulo conservando el orden', () => {
     const groups = groupByModule([option('a', 'read'), option('b', 'read'), option('a', 'manage')]);
-    expect(groups.map((g) => [g.moduleName, g.permissions.map((p) => p.id)])).toEqual([
+    expect(groups.map((g) => [g.moduleName, g.permissions.map((p) => p.action)])).toEqual([
       ['A', ['read', 'manage']],
       ['B', ['read']],
     ]);

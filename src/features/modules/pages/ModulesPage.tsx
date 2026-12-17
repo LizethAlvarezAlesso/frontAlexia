@@ -22,7 +22,7 @@ function toInput(values: ModuleFormValues): ModuleInput {
     name: values.name,
     slug: values.slug,
     type: values.type,
-    parentId: emptyToNull(values.parentId),
+    parentId: values.parentId === '' ? null : Number(values.parentId),
     icon: isModuleIcon(values.icon) ? values.icon : null,
     description: emptyToNull(values.description),
     sortOrder: values.sortOrder === '' ? null : Number(values.sortOrder),

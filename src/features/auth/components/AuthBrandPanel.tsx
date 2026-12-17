@@ -27,7 +27,7 @@ export function AuthBrandPanel({ variant, compact = false }: AuthBrandPanelProps
         flexDirection: 'column',
         gap: compact ? 3 : 0,
         color: theme.alexia.onDarkText.primary,
-        background: theme.alexia.gradients.brandPanel,
+        background: (theme.vars ?? theme).palette.brandSurface.background,
         px: compact ? 4 : { md: 5, lg: 8 },
         py: compact ? 4 : { md: 5, lg: 6 },
       })}

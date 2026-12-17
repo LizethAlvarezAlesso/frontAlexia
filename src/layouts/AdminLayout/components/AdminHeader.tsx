@@ -6,8 +6,10 @@ import ButtonBase from '@mui/material/ButtonBase';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import type { Theme } from '@mui/material/styles';
+import { sweepX } from '@shared/theme';
 import { NotificationMenu } from '@features/notifications';
 import { AlexiaLogo, Breadcrumbs, type BreadcrumbItem } from '@shared/ui';
+import { AppearanceButton } from './appearance/AppearanceButton';
 import { UserMenu } from './UserMenu';
 
 const SHORTCUT = /mac|iphone|ipad/i.test(navigator.userAgent) ? '⌘ K' : 'Ctrl K';
@@ -23,6 +25,7 @@ interface AdminHeaderProps {
   onToggleMenu: () => void;
   onOpenSearch: () => void;
   onOpenPreferences: () => void;
+  arePreferencesOpen: boolean;
 }
 
 export function AdminHeader({
@@ -31,6 +34,7 @@ export function AdminHeader({
   onToggleMenu,
   onOpenSearch,
   onOpenPreferences,
+  arePreferencesOpen,
 }: AdminHeaderProps) {
   const menuLabel = isMenuExpanded ? 'Contraer menú' : 'Expandir menú';
 
@@ -49,8 +53,27 @@ export function AdminHeader({
         borderBottom: 1,
         borderColor: 'divider',
         bgcolor: 'background.paper',
+        // Brillo discreto del primario en la esquina, como el del menú lateral.
+        backgroundImage: `radial-gradient(45% 160% at 0% 0%, ${theme.alpha((theme.vars ?? theme).palette.primary.main, 0.1)} 0%, transparent 70%)`,
+        transition: theme.transitions.create(['background-color', 'border-color'], { duration: 200 }),
       })}
     >
+      {/* Estela: un destello del primario recorre el borde inferior. Decorativa; con movimiento reducido no se anima. */}
+      <Box
+        aria-hidden
+        sx={{ position: 'absolute', left: 0, right: 0, bottom: -1, height: 2, overflow: 'hidden', pointerEvents: 'none' }}
+      >
+        <Box
+          sx={(theme) => ({
+            width: '25%',
+            height: '100%',
+            opacity: 0.8,
+            backgroundImage: `linear-gradient(90deg, transparent, ${(theme.vars ?? theme).palette.primary.main}, transparent)`,
+            animation: `${sweepX} 7s linear infinite`,
+            willChange: 'transform',
+          })}
+        />
+      </Box>
       <Tooltip title={menuLabel}>
         <IconButton aria-label={menuLabel} aria-expanded={isMenuExpanded} onClick={onToggleMenu} sx={touchTarget}>
           {isMenuExpanded ? <MenuOpenOutlined /> : <MenuIcon />}
@@ -99,6 +122,7 @@ export function AdminHeader({
         </IconButton>
       </Tooltip>
 
+      <AppearanceButton open={arePreferencesOpen} onClick={onOpenPreferences} />
       <NotificationMenu />
       <UserMenu onOpenPreferences={onOpenPreferences} />
     </Box>

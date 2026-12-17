@@ -54,8 +54,8 @@ export function getNavigationLinks(items: readonly NavigationItem[]): Navigation
 
 /** Entrada del catálogo de módulos tal como llega del backend (ya filtrada y en orden). */
 export interface CatalogEntry {
-  id: string;
-  parentId: string | null;
+  id: number;
+  parentId: number | null;
   code: string;
   name: string;
   route: string | null;
@@ -71,7 +71,7 @@ export function buildNavigationFromCatalog<E extends CatalogEntry>(
   entries: readonly E[],
   iconFor: (entry: E) => ReactNode,
 ): NavigationSection[] {
-  const childrenOf = (parentId: string): NavigationItem[] =>
+  const childrenOf = (parentId: number): NavigationItem[] =>
     entries.filter((entry) => entry.parentId === parentId).map(toItem);
   const toItem = (entry: E): NavigationItem => {
     const children = entry.route === null ? childrenOf(entry.id) : undefined;
@@ -87,7 +87,7 @@ export function buildNavigationFromCatalog<E extends CatalogEntry>(
   const sections: NavigationSection[] = [];
   for (const entry of entries.filter((candidate) => candidate.parentId === null)) {
     if (entry.route === null) {
-      sections.push({ id: entry.code, label: entry.name, items: childrenOf(entry.id) });
+      sections.push({ id: entry.code, label: entry.name, icon: iconFor(entry), items: childrenOf(entry.id) });
       continue;
     }
     const last = sections.at(-1);

@@ -29,7 +29,8 @@ Nunca afirmes que una validación pasó sin haberla ejecutado. Reporta los error
 - Código en inglés; interfaz y comentarios en español. Usa los términos del [glosario](docs/architecture/domain-glossary.md).
 - Sin `any`. Usa `unknown` para datos sin validar.
 - Query keys en `query-keys.ts`, con todos los parámetros que cambian el resultado.
-- Colores, espacios y sombras desde el Theme (`palette.*`, `theme.alexia.*`), no valores sueltos.
+- Colores, espacios y sombras desde el Theme (`palette.*`, `theme.alexia.*`), no valores sueltos. Todo componente nuevo debe verse bien en modo claro y oscuro y con las cinco paletas: nada de colores fijos sin justificación (marcas externas, logotipos).
+- Las preferencias de apariencia viven en `app/theme`; el layout las recibe por props. No leas `alexia:theme-preferences` ni importes `app/theme` desde `layouts`, `features` o `shared`.
 - Mantén la identidad visual y la accesibilidad: teclado, foco visible, etiquetas y nada que dependa solo del color.
 - Al usuario nunca se le muestra `error.message`: usa `ErrorState` o un texto propio.
 

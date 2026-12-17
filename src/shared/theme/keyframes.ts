@@ -52,4 +52,10 @@ export const twinkle = keyframes`
   50% { opacity: 0.75; }
 `;
 
+/** Destello que recorre una línea de lado a lado (el contenedor recorta lo que sale). */
+export const sweepX = keyframes`
+  from { transform: translate3d(-100%, 0, 0); }
+  to { transform: translate3d(400%, 0, 0); }
+`;
+
 export const REDUCED_MOTION_QUERY = '@media (prefers-reduced-motion: reduce)';

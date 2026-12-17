@@ -23,7 +23,7 @@ function toParams({ page, pageSize, search, filters }: RolesQuery) {
   };
 }
 
-const path = (id: string) => `/roles/${encodeURIComponent(id)}`;
+const path = (id: number) => `/roles/${encodeURIComponent(id)}`;
 
 export const rolesHttp: RolesRepository = {
   async list(query, signal) {

@@ -7,8 +7,20 @@ export { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs/Breadcrumbs';
 export { StatCard, type StatCardProps, type TrendDirection } from './StatCard/StatCard';
 export { StatusChip, type StatusChipProps, type StatusTone } from './StatusChip/StatusChip';
 export { DemoDataChip } from './DemoDataChip/DemoDataChip';
+export { CheckboxTree, type CheckboxTreeProps, type CheckboxTreeNode } from './CheckboxTree';
 export { RowActionsMenu, type RowAction } from './RowActionsMenu/RowActionsMenu';
 export { ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
+export {
+  EntityDetailHeader,
+  EntityInformationCard,
+  EntityQuickActions,
+  type EntityDetailHeaderProps,
+  type EntityInformationCardProps,
+  type EntityQuickAction,
+  type EntityQuickActionsProps,
+} from './EntityDetail';
+export { KeyValueList, type KeyValueItem, type KeyValueListProps } from './KeyValueList/KeyValueList';
+export { SideDrawer, type SideDrawerProps } from './SideDrawer/SideDrawer';
 export { SearchField } from './SearchField/SearchField';
 export { NotFoundPage } from './NotFoundPage/NotFoundPage';
 export { NotificationsProvider, useNotify } from './Notifications/NotificationsProvider';
@@ -16,6 +28,7 @@ export { FormTextField, type FormTextFieldProps } from './form/FormTextField';
 export { FormPasswordField, type FormPasswordFieldProps } from './form/FormPasswordField';
 export { FormCheckbox, type FormCheckboxProps } from './form/FormCheckbox';
 export { FormSelect, type SelectOption } from './form/FormSelect';
+export { FormMultiSelect, type MultiSelectOption } from './form/FormMultiSelect';
 export { LoadingButton, type LoadingButtonProps } from './buttons/LoadingButton';
 export { ErrorState, type ErrorStateKind, type ErrorStateProps } from './feedback/ErrorState';
 export { LoadingState } from './feedback/LoadingState';

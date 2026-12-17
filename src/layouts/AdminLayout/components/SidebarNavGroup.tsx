@@ -13,6 +13,16 @@ interface SidebarNavGroupProps {
 export function SidebarNavGroup({ section, isCollapsed, onNavigate }: SidebarNavGroupProps) {
   const titleId = useId();
 
+  // Un módulo padre se muestra como acordeón (con su id estable); "General" conserva su título.
+  if (section.icon !== undefined) {
+    const item = { id: section.id, label: section.label, icon: section.icon, children: section.items };
+    return (
+      <List disablePadding sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <SidebarNavItem item={item} isCollapsed={isCollapsed} onNavigate={onNavigate} />
+      </List>
+    );
+  }
+
   return (
     <div>
       {/* La altura no cambia al contraer: el texto cede su lugar a una línea y los iconos no saltan. */}
@@ -41,7 +51,7 @@ export function SidebarNavGroup({ section, isCollapsed, onNavigate }: SidebarNav
             whiteSpace: 'nowrap',
             typography: 'caption',
             fontWeight: 600,
-            color: theme.alexia.onDarkText.muted,
+            color: (theme.vars ?? theme).palette.sidebar.disabledText,
             opacity: isCollapsed ? 0 : 1,
             transition: theme.transitions.create('opacity', { duration: theme.alexia.motion.duration.layout }),
           })}

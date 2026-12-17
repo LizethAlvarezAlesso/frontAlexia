@@ -1,4 +1,3 @@
-import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider, type RouteObject } from 'react-router';
@@ -6,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isAppRouteHandle } from '@shared/lib';
 import { NotificationsProvider } from '@shared/ui';
 import { appRoutes } from '../router/routes';
-import { theme } from '../theme';
+import { ThemePreferencesProvider } from '../theme';
 
 const flatten = (routes: RouteObject[]): RouteObject[] =>
   routes.flatMap((route) => [route, ...flatten(route.children ?? [])]);
@@ -20,13 +19,13 @@ function renderApp(path: string, hasSession = true) {
   }
   const router = createMemoryRouter(appRoutes, { initialEntries: [path] });
   render(
-    <ThemeProvider theme={theme}>
+    <ThemePreferencesProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <NotificationsProvider>
           <RouterProvider router={router} />
         </NotificationsProvider>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </ThemePreferencesProvider>,
   );
   return router;
 }
@@ -53,6 +52,7 @@ describe('Rutas', () => {
     { path: '/admin/users', permissions: ['users:read'] },
     { path: '/admin/modules', permissions: ['modules:read'] },
     { path: '/admin/roles', permissions: ['roles:read'] },
+    { path: '/admin/permissions', permissions: ['permissions:read'] },
   ])(
     'la pantalla $path tiene ruta y exige sus permisos',
     ({ path, permissions }) => {

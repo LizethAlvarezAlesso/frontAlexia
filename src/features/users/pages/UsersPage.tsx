@@ -1,23 +1,99 @@
 import { useState } from 'react';
+import BlockOutlined from '@mui/icons-material/BlockOutlined';
+import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
+import DeleteOutlined from '@mui/icons-material/DeleteOutlined';
+import EditOutlined from '@mui/icons-material/EditOutlined';
+import KeyOutlined from '@mui/icons-material/KeyOutlined';
+import LogoutOutlined from '@mui/icons-material/LogoutOutlined';
+import PauseCircleOutlined from '@mui/icons-material/PauseCircleOutlined';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
+import PlayCircleOutlined from '@mui/icons-material/PlayCircleOutlined';
 import Button from '@mui/material/Button';
-import Tooltip from '@mui/material/Tooltip';
-import { CanAccess } from '@features/auth';
-import { useDebounce } from '@shared/hooks';
-import { DemoDataChip, ModulePageLayout, SearchField, useNotify, type TableFilter, type TableSort } from '@shared/ui';
+import { CanAccess, useAuth, usePermissions } from '@features/auth';
+import { ROLE_PERMISSIONS, useActiveRoles } from '@features/roles';
+import { useDebounce, useDisclosure } from '@shared/hooks';
+import {
+  ConfirmDialog,
+  DemoDataChip,
+  ModulePageLayout,
+  SearchField,
+  useNotify,
+  type RowAction,
+  type TableFilter,
+  type TableSort,
+} from '@shared/ui';
+import { TemporaryPasswordDialog } from '../components/TemporaryPasswordDialog';
+import { UserFormDialog } from '../components/UserFormDialog';
 import { UsersTable } from '../components/UsersTable';
-import { useUsers } from '../hooks/useUsers';
-import type { OrganizationUser } from '../types';
+import { STATUS_ACTIONS, USER_PERMISSIONS } from '../constants';
+import {
+  useCreateUser,
+  useDeleteUser,
+  useResetUserPassword,
+  useRevokeUserSessions,
+  useSetUserRoles,
+  useSetUserStatus,
+  useUpdateUser,
+} from '../hooks/useUserMutations';
+import { useUserRoleAccess, useUsers } from '../hooks/useUsers';
+import type { NewUserFormValues } from '../schemas/user.schema';
+import type { ManageableUserStatus, OrganizationUser, UserFields } from '../types';
+import { userErrorMessage } from '../utils/userError.utils';
 
-/** Módulo de ejemplo: muestra cómo se compone una pantalla administrativa. */
+/** Acciones que piden confirmación antes de ejecutarse. */
+type ConfirmableAction =
+  | { kind: 'status'; user: OrganizationUser; status: Exclude<ManageableUserStatus, 'active'> }
+  | { kind: 'revoke'; user: OrganizationUser }
+  | { kind: 'delete'; user: OrganizationUser };
+
+const FIELDS: (keyof UserFields)[] = ['firstName', 'lastName', 'email', 'username'];
+
+/** Solo los campos que cambiaron. */
+function toChanges(values: NewUserFormValues, user: OrganizationUser): Partial<UserFields> {
+  return Object.fromEntries(FIELDS.filter((field) => values[field] !== user[field]).map((f) => [f, values[f]]));
+}
+
+function confirmCopy(action: ConfirmableAction) {
+  const { name } = action.user;
+  switch (action.kind) {
+    case 'delete':
+      return {
+        title: 'Eliminar usuario',
+        message: `${name} ya no podrá entrar y dejará de aparecer en la lista. Se cerrarán sus sesiones y se le quitarán sus roles. El registro se conserva para la auditoría.`,
+        confirmLabel: 'Eliminar',
+        destructive: true,
+      };
+    case 'revoke':
+      return {
+        title: 'Cerrar sesiones',
+        message: `${name} tendrá que volver a iniciar sesión en todos sus dispositivos.`,
+        confirmLabel: 'Cerrar sesiones',
+        destructive: false,
+      };
+    case 'status':
+      return {
+        title: `${STATUS_ACTIONS[action.status].label} usuario`,
+        message: `${name} no podrá entrar hasta que lo reactives. Se cerrarán sus sesiones abiertas.`,
+        confirmLabel: STATUS_ACTIONS[action.status].label,
+        destructive: true,
+      };
+  }
+}
+
+/** Administración de las personas con acceso a la plataforma. */
 export default function UsersPage() {
   const notify = useNotify();
+  const { can } = usePermissions();
+  const { user: currentUser } = useAuth();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [filters, setFilters] = useState<TableFilter[]>([]);
   const [sorting, setSorting] = useState<TableSort[]>([]);
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search);
+  const formDialog = useDisclosure<OrganizationUser>();
+  const [passwordFor, setPasswordFor] = useState<OrganizationUser>();
+  const [pending, setPending] = useState<ConfirmableAction>();
 
   const { data, isLoading, isFetching, error, refetch } = useUsers({
     page,
@@ -26,6 +102,22 @@ export default function UsersPage() {
     sorting,
     search: debouncedSearch,
   });
+  const canAssignRoles = can(USER_PERMISSIONS.assignRoles) && can(ROLE_PERMISSIONS.read);
+  const isCreating = formDialog.isOpen && formDialog.data === undefined;
+  const activeRoles = useActiveRoles(isCreating && canAssignRoles);
+  // Al editar, los roles salen del acceso por persona (módulo de Permisos).
+  const canEditRoles = canAssignRoles && can(USER_PERMISSIONS.readAccess);
+  const editingUser = formDialog.isOpen ? formDialog.data : undefined;
+  const roleAccess = useUserRoleAccess(editingUser?.id, editingUser !== undefined && canEditRoles);
+  const setUserRoles = useSetUserRoles();
+  const createUser = useCreateUser();
+  const updateUser = useUpdateUser();
+  const setStatus = useSetUserStatus();
+  const resetPassword = useResetUserPassword();
+  const revokeSessions = useRevokeUserSessions();
+  const deleteUser = useDeleteUser();
+
+  const fail = (cause: unknown) => notify(userErrorMessage(cause), 'error');
 
   const copyEmail = async ({ email }: OrganizationUser) => {
     try {
@@ -36,21 +128,142 @@ export default function UsersPage() {
     }
   };
 
+  /** Conjunto completo a enviar, o `undefined` si los roles no se pueden editar o no cambiaron. */
+  const rolesToSave = (selected: number[]): number[] | undefined => {
+    const access = roleAccess.data;
+    if (!access?.editable) return undefined;
+    const same =
+      selected.length === access.assignedIds.length && selected.every((id) => access.assignedIds.includes(id));
+    return same ? undefined : [...selected, ...access.locked.map((role) => role.id)];
+  };
+
+  const handleSave = (values: NewUserFormValues) => {
+    const editing = formDialog.data;
+    const onSuccess = () => {
+      notify(editing ? 'Usuario actualizado' : 'Usuario creado');
+      formDialog.close();
+    };
+    if (!editing) {
+      createUser.mutate(values, { onSuccess, onError: fail });
+      return;
+    }
+    const changes = toChanges(values, editing);
+    const roleIds = rolesToSave(values.roleIds);
+    if (Object.keys(changes).length === 0 && roleIds === undefined) {
+      formDialog.close();
+      return;
+    }
+    void (async () => {
+      try {
+        if (Object.keys(changes).length > 0) await updateUser.mutateAsync({ id: editing.id, changes });
+        if (roleIds !== undefined) await setUserRoles.mutateAsync({ id: editing.id, roleIds });
+        onSuccess();
+      } catch (cause) {
+        fail(cause);
+      }
+    })();
+  };
+
+  const reactivate = (user: OrganizationUser) =>
+    setStatus.mutate(
+      { id: user.id, status: 'active' },
+      { onSuccess: () => notify(STATUS_ACTIONS.active.done), onError: fail },
+    );
+
+  const runPending = () => {
+    if (!pending) return;
+    const done = (message: string) => () => {
+      notify(message);
+      setPending(undefined);
+    };
+    const { user } = pending;
+    if (pending.kind === 'delete') {
+      deleteUser.mutate(user.id, { onSuccess: done('Usuario eliminado'), onError: fail });
+    } else if (pending.kind === 'revoke') {
+      revokeSessions.mutate(user.id, { onSuccess: done('Sesiones cerradas'), onError: fail });
+    } else {
+      setStatus.mutate(
+        { id: user.id, status: pending.status },
+        { onSuccess: done(STATUS_ACTIONS[pending.status].done), onError: fail },
+      );
+    }
+  };
+
+  /**
+   * Cada acción aparece solo con su permiso. Sobre la propia cuenta solo se edita: el backend
+   * rechaza suspenderse, eliminarse o asignarse contraseña (eso se hace en «Cambiar contraseña»).
+   */
+  const rowActionsFor = (user: OrganizationUser): RowAction[] => {
+    const isSelf = user.id === currentUser?.id;
+    const actions: RowAction[] = [
+      { label: 'Copiar correo', icon: <ContentCopyOutlined fontSize="small" />, onClick: () => void copyEmail(user) },
+    ];
+    if (can(USER_PERMISSIONS.update)) {
+      actions.push({ label: 'Editar usuario', icon: <EditOutlined fontSize="small" />, onClick: () => formDialog.open(user) });
+    }
+    if (isSelf) return actions;
+    if (can(USER_PERMISSIONS.update)) {
+      actions.push({
+        label: 'Asignar contraseña temporal',
+        icon: <KeyOutlined fontSize="small" />,
+        onClick: () => setPasswordFor(user),
+      });
+    }
+    if (can(USER_PERMISSIONS.revokeSessions)) {
+      actions.push({
+        label: 'Cerrar sesiones',
+        icon: <LogoutOutlined fontSize="small" />,
+        onClick: () => setPending({ kind: 'revoke', user }),
+      });
+    }
+    if (can(USER_PERMISSIONS.suspend)) {
+      if (user.status === 'active') {
+        actions.push(
+          {
+            label: 'Suspender usuario',
+            icon: <PauseCircleOutlined fontSize="small" />,
+            destructive: true,
+            onClick: () => setPending({ kind: 'status', user, status: 'suspended' }),
+          },
+          {
+            label: 'Desactivar usuario',
+            icon: <BlockOutlined fontSize="small" />,
+            destructive: true,
+            onClick: () => setPending({ kind: 'status', user, status: 'inactive' }),
+          },
+        );
+      } else {
+        actions.push({
+          label: 'Reactivar usuario',
+          icon: <PlayCircleOutlined fontSize="small" />,
+          onClick: () => reactivate(user),
+        });
+      }
+    }
+    if (can(USER_PERMISSIONS.delete)) {
+      actions.push({
+        label: 'Eliminar usuario',
+        icon: <DeleteOutlined fontSize="small" />,
+        destructive: true,
+        onClick: () => setPending({ kind: 'delete', user }),
+      });
+    }
+    return actions;
+  };
+
+  const confirm = pending ? confirmCopy(pending) : undefined;
+
   return (
     <ModulePageLayout
       title="Usuarios"
-      description="Consulta las personas con acceso a la plataforma."
+      description="Da de alta, edita, suspende o elimina a las personas con acceso a la plataforma."
       actions={
         <>
           <DemoDataChip />
-          <CanAccess permission="users:create">
-            <Tooltip title="Disponible cuando el backend permita crear usuarios">
-              <span>
-                <Button startIcon={<PersonAddOutlined />} disabled>
-                  Nuevo usuario
-                </Button>
-              </span>
-            </Tooltip>
+          <CanAccess permission={USER_PERMISSIONS.create}>
+            <Button startIcon={<PersonAddOutlined />} onClick={() => formDialog.open()}>
+              Nuevo usuario
+            </Button>
           </CanAccess>
         </>
       }
@@ -81,8 +294,69 @@ export default function UsersPage() {
         onPageSizeChange={setPageSize}
         onFiltersChange={setFilters}
         onSortingChange={setSorting}
-        onCopyEmail={(user) => void copyEmail(user)}
+        getRowActions={rowActionsFor}
       />
+
+      <UserFormDialog
+        open={formDialog.isOpen}
+        user={formDialog.data}
+        saving={createUser.isPending || updateUser.isPending || setUserRoles.isPending}
+        roles={
+          editingUser
+            ? canEditRoles
+              ? {
+                  options: (roleAccess.data?.options ?? []).map((role) => ({ value: role.id, label: role.name })),
+                  loading: roleAccess.isLoading,
+                  failed: roleAccess.isError,
+                  initialIds: roleAccess.data?.assignedIds,
+                  locked: roleAccess.data?.locked,
+                  notEditable: roleAccess.data?.editable === false,
+                }
+              : undefined
+            : canAssignRoles
+            ? {
+                options: (activeRoles.data ?? []).map((role) => ({
+                  value: role.id,
+                  label: role.name,
+                  description: role.description,
+                })),
+                loading: activeRoles.isLoading,
+                failed: activeRoles.isError,
+              }
+            : undefined
+        }
+        onClose={formDialog.close}
+        onSubmit={handleSave}
+      />
+
+      <TemporaryPasswordDialog
+        user={passwordFor}
+        saving={resetPassword.isPending}
+        onClose={() => setPasswordFor(undefined)}
+        onSubmit={({ temporaryPassword }) => {
+          if (!passwordFor) return;
+          resetPassword.mutate(
+            { id: passwordFor.id, temporaryPassword },
+            {
+              onSuccess: () => {
+                notify('Contraseña temporal asignada');
+                setPasswordFor(undefined);
+              },
+              onError: fail,
+            },
+          );
+        }}
+      />
+
+      {confirm && (
+        <ConfirmDialog
+          open
+          {...confirm}
+          loading={deleteUser.isPending || revokeSessions.isPending || setStatus.isPending}
+          onConfirm={runPending}
+          onClose={() => setPending(undefined)}
+        />
+      )}
     </ModulePageLayout>
   );
 }

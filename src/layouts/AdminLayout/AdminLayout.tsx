@@ -9,11 +9,12 @@ import { ErrorState, PageSkeleton } from '@shared/ui';
 import { AdminHeader } from './components/AdminHeader';
 import { AdminSidebar } from './components/AdminSidebar';
 import { CommandPalette } from './components/CommandPalette';
-import { PreferencesDialog } from './components/PreferencesDialog';
+import { AppearanceDrawer } from './components/appearance/AppearanceDrawer';
 import { useAdminLayout } from './hooks/useAdminLayout';
 import { useCommands } from './hooks/useCommands';
 import { useMenuSections } from './hooks/useMenuSections';
 import { useRouteContext } from './hooks/useRouteContext';
+import type { AppearanceSettings } from './types/appearance.types';
 
 const MAIN_ID = 'contenido';
 const APP_NAME = 'Alexia';
@@ -22,7 +23,12 @@ const APP_NAME = 'Alexia';
  * Estructura persistente de la plataforma: menú, encabezado y contenido.
  * Al navegar solo se reemplaza el contenido; el layout nunca se desmonta.
  */
-export function AdminLayout() {
+interface AdminLayoutProps {
+  /** Modo y paleta: los inyecta la composición de la app (el layout no conoce el tema). */
+  appearance: AppearanceSettings;
+}
+
+export function AdminLayout({ appearance }: AdminLayoutProps) {
   const { pathname } = useLocation();
   const { hasRail, isCollapsed, isDrawerOpen, isMenuExpanded, toggleMenu, closeDrawer } = useAdminLayout();
   const { title, breadcrumbs, isAllowed } = useRouteContext();
@@ -33,7 +39,7 @@ export function AdminLayout() {
 
   const sections = useMenuSections();
   const openPreferences = () => setArePreferencesOpen(true);
-  const commands = useCommands({ sections, onToggleMenu: toggleMenu, onOpenPreferences: openPreferences });
+  const commands = useCommands({ sections, appearance, onToggleMenu: toggleMenu, onOpenPreferences: openPreferences });
 
   useEffect(() => {
     document.title = title ? `${title} | ${APP_NAME}` : APP_NAME;
@@ -98,6 +104,7 @@ export function AdminLayout() {
           onToggleMenu={toggleMenu}
           onOpenSearch={() => setIsSearchOpen(true)}
           onOpenPreferences={openPreferences}
+          arePreferencesOpen={arePreferencesOpen}
         />
         <Box
           component="main"
@@ -139,7 +146,11 @@ export function AdminLayout() {
       </Box>
 
       <CommandPalette open={isSearchOpen} onClose={() => setIsSearchOpen(false)} commands={commands} />
-      <PreferencesDialog open={arePreferencesOpen} onClose={() => setArePreferencesOpen(false)} />
+      <AppearanceDrawer
+        open={arePreferencesOpen}
+        onClose={() => setArePreferencesOpen(false)}
+        appearance={appearance}
+      />
       <ScrollRestoration />
     </Box>
   );

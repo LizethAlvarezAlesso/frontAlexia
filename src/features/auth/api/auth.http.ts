@@ -27,7 +27,7 @@ function hasSessionHint(): boolean {
   return document.cookie.split('; ').some((cookie) => cookie.startsWith(`${CSRF_COOKIE_NAME}=`));
 }
 
-function toUser({ user, roles, permissions }: SessionDto): User {
+function toUser({ user, roles, permissions, mustChangePassword }: SessionDto): User {
   return {
     id: user.id,
     name: `${user.firstName} ${user.lastName}`.trim(),
@@ -35,6 +35,7 @@ function toUser({ user, roles, permissions }: SessionDto): User {
     emailVerified: user.emailVerified,
     roleNames: roles,
     permissions: permissions.map(toPermission).filter((value): value is Permission => value !== null),
+    mustChangePassword,
   };
 }
 
@@ -70,6 +71,8 @@ export const authHttp: AuthRepository = {
 
   // La sesión se renueva en el servidor con cada petición; un 401 significa que terminó.
   refresh: () => Promise.resolve(false),
+
+  changePassword: (request) => httpClient.post<void>('/auth/password', request),
 
   register: () => Promise.reject(new IntegrationPendingError('Registro')),
   forgotPassword: () => Promise.reject(new IntegrationPendingError('Recuperar contraseña')),

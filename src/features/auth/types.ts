@@ -3,7 +3,7 @@ import type { Permission } from '@shared/lib';
 export type Role = 'admin' | 'editor' | 'viewer';
 
 export interface User {
-  id: string;
+  id: number;
   name: string;
   email: string;
   /** Rol fijo de las cuentas de demostración (mock). El backend real no lo envía. */
@@ -16,6 +16,8 @@ export interface User {
    * `GET /auth/me` no los incluya, se considera que no hay ninguno.
    */
   permissions?: Permission[];
+  /** La contraseña es temporal: hay que cambiarla antes de usar la plataforma. */
+  mustChangePassword?: boolean;
 }
 
 export type OAuthProvider = 'google' | 'microsoft';
@@ -53,6 +55,11 @@ export interface ForgotPasswordRequest {
 export interface ResetPasswordRequest {
   token: string;
   password: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
 }
 
 export interface VerifyEmailRequest {

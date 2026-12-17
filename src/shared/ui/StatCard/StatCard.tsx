@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import ArrowForwardOutlined from '@mui/icons-material/ArrowForwardOutlined';
 import TrendingDown from '@mui/icons-material/TrendingDown';
 import TrendingFlat from '@mui/icons-material/TrendingFlat';
 import TrendingUp from '@mui/icons-material/TrendingUp';
@@ -32,6 +33,10 @@ export interface StatCardProps {
   color?: StatCardColor;
   /** Convierte la tarjeta en un botón. */
   onClick?: () => void;
+  /** Con `onClick`: texto de la acción al pie (p. ej. «Consultar integrantes»). */
+  actionLabel?: string;
+  /** Con `onClick`: la tarjeta es la opción activa de una navegación (`aria-current`). */
+  selected?: boolean;
 }
 
 export function StatCard({
@@ -44,6 +49,8 @@ export function StatCard({
   loading = false,
   color = 'primary',
   onClick,
+  actionLabel,
+  selected = false,
 }: StatCardProps) {
   const { icon: TrendIcon, color: trendColor, label: trendLabel } = TRENDS[trendDirection];
 
@@ -95,6 +102,15 @@ export function StatCard({
           )}
         </Typography>
       )}
+      {onClick && actionLabel && (
+        <Stack
+          direction="row"
+          sx={{ mt: 'auto', alignItems: 'center', gap: 0.5, color: 'primary.main', typography: 'body2', fontWeight: 500 }}
+        >
+          {actionLabel}
+          <ArrowForwardOutlined aria-hidden sx={{ fontSize: 16 }} />
+        </Stack>
+      )}
     </Stack>
   );
 
@@ -110,10 +126,16 @@ export function StatCard({
             }),
             '&:hover': { borderColor: 'primary.light', boxShadow: theme.alexia.elevation.md },
           })),
+        selected &&
+          ((theme) => ({
+            borderColor: 'primary.main',
+            bgcolor: theme.alpha((theme.vars ?? theme).palette.primary.main, 0.04),
+            boxShadow: `inset 0 0 0 1px ${(theme.vars ?? theme).palette.primary.main}`,
+          })),
       ]}
     >
       {onClick ? (
-        <CardActionArea onClick={onClick} sx={{ height: '100%' }}>
+        <CardActionArea onClick={onClick} aria-current={selected ? 'true' : undefined} sx={{ height: '100%' }}>
           {content}
         </CardActionArea>
       ) : (

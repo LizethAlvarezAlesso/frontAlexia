@@ -20,12 +20,12 @@ export function useCreateModule() {
 export function useUpdateModule() {
   const invalidate = useInvalidateModules();
   return useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: ModuleChanges }) => modulesApi.update(id, changes),
+    mutationFn: ({ id, changes }: { id: number; changes: ModuleChanges }) => modulesApi.update(id, changes),
     onSuccess: invalidate,
   });
 }
 
 export function useDeleteModule() {
   const invalidate = useInvalidateModules();
-  return useMutation({ mutationFn: (id: string) => modulesApi.remove(id), onSuccess: invalidate });
+  return useMutation({ mutationFn: (id: number) => modulesApi.remove(id), onSuccess: invalidate });
 }

@@ -10,8 +10,8 @@ export type ModuleKind = 'parent' | 'single' | 'child';
 
 /** Un módulo del catálogo (`config.modules`), tal como lo administra la pantalla de módulos. */
 export interface AppModule {
-  id: string;
-  parentId: string | null;
+  id: number;
+  parentId: number | null;
   parentName: string | null;
   code: string;
   /** Parte de la ruta que agrega este módulo: `roles` en `/configuracion/roles`. */
@@ -34,8 +34,8 @@ export interface AppModule {
 
 /** Una entrada del menú de la persona con sesión (ya filtrado por el backend). */
 export interface NavigationEntry {
-  id: string;
-  parentId: string | null;
+  id: number;
+  parentId: number | null;
   code: string;
   name: string;
   type: ModuleType;

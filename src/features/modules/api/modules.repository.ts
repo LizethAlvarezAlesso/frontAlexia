@@ -11,7 +11,7 @@ export interface ModuleInput {
   name: string;
   slug: string;
   type: ModuleType;
-  parentId: string | null;
+  parentId: number | null;
   icon: ModuleIcon | null;
   description: string | null;
   /** `null`: al final de su nivel. */
@@ -28,8 +28,8 @@ export interface ModulesRepository {
   /** Todos los módulos padre, para elegir dónde va un módulo. */
   listParents(signal?: AbortSignal): Promise<AppModule[]>;
   create(input: ModuleInput): Promise<AppModule>;
-  update(id: string, changes: ModuleChanges): Promise<AppModule>;
-  remove(id: string): Promise<void>;
+  update(id: number, changes: ModuleChanges): Promise<AppModule>;
+  remove(id: number): Promise<void>;
   /** Menú de la persona con sesión, en orden y ya filtrado por permisos. */
   navigation(signal?: AbortSignal): Promise<NavigationEntry[]>;
 }

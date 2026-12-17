@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildNavigationFromCatalog, type CatalogEntry } from '../utils/navigation.utils';
 
-const entry = (code: string, route: string | null, parentId: string | null = null): CatalogEntry => ({
-  id: code,
-  parentId,
+/** Id numérico estable por código, como los que asigna la base. */
+const ids = new Map<string, number>();
+const idOf = (code: string) => ids.get(code) ?? ids.set(code, ids.size + 1).get(code) ?? 0;
+
+const entry = (code: string, route: string | null, parentCode: string | null = null): CatalogEntry => ({
+  id: idOf(code),
+  parentId: parentCode === null ? null : idOf(parentCode),
   code,
   name: code.toUpperCase(),
   route,
@@ -30,6 +34,8 @@ describe('buildNavigationFromCatalog', () => {
       ['General', ['ayuda']],
     ]);
     expect(new Set(sections.map((section) => section.id)).size).toBe(3);
+    // Solo la sección de un módulo padre lleva icono: el menú lateral la muestra como acordeón.
+    expect(sections.map((section) => 'icon' in section)).toEqual([false, true, false]);
     expect(sections[1]?.items[1]).toMatchObject({
       label: 'CONFIGURACION.AVANZADO',
       children: [{ id: 'configuracion.avanzado.logs', path: '/configuracion/avanzado/logs' }],

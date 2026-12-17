@@ -7,7 +7,7 @@ El modelo y las migraciones pertenecen a **backAlexia** (`docs/architecture/data
 | Tema | Regla | Origen |
 |---|---|---|
 | Tablas y columnas | Inglés, `snake_case`, tablas en plural | backAlexia |
-| Clave primaria | `id uuid` (UUIDv7). `bigint` identity en tablas de solo inserción como `audit_logs` | backAlexia |
+| Clave primaria | `id integer GENERATED ALWAYS AS IDENTITY`; la API los envía como enteros JSON. UUID solo para correlación (`request_id`) y familia de tokens | backAlexia |
 | Fechas | `timestamptz`, en UTC | backAlexia |
 | Auditoría | `created_at`, `updated_at`, `created_by`, `updated_by` donde aporten | backAlexia |
 | Desactivación | `is_active` solo si es un concepto de negocio. Sin borrado lógico generalizado | backAlexia |

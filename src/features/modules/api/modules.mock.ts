@@ -30,7 +30,7 @@ const parentCodeOf = (code: string) => (code.includes('.') ? code.slice(0, code.
 const routeOf = (type: ModuleType, code: string) => (type === 'GROUP' ? null : `/${code.replaceAll('.', '/')}`);
 
 let modules: Stored[] = SEED.map((seed, index) => ({
-  id: `demo-module-${index + 1}`,
+  id: index + 1,
   parentId: null,
   description: null,
   route: routeOf(seed.type, seed.code),
@@ -47,7 +47,7 @@ let nextId = modules.length + 1;
 
 /** Cada padre seguido de sus hijos, por orden y nombre: el orden del menú. */
 function inMenuOrder(): Stored[] {
-  const visit = (parentId: string | null): Stored[] =>
+  const visit = (parentId: number | null): Stored[] =>
     modules
       .filter((module) => module.parentId === parentId)
       .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name, 'es'))
@@ -66,7 +66,7 @@ const describe = (module: Stored): AppModule => ({
 /** Mismo mensaje que daría el backend (`code` en Problem Details), sin pasar por la red. */
 const problem = (status: number, code: string) => new ApiError(status, code, { code });
 
-const codeFor = (parentId: string | null, slug: string) => {
+const codeFor = (parentId: number | null, slug: string) => {
   const parent = modules.find((module) => module.id === parentId);
   return parent ? `${parent.code}.${slug}` : slug;
 };
@@ -94,7 +94,7 @@ export const modulesMock: ModulesRepository = {
     const siblings = modules.filter((module) => module.parentId === input.parentId);
     const created: Stored = {
       ...input,
-      id: `demo-module-${nextId++}`,
+      id: nextId++,
       code,
       route: routeOf(input.type, code),
       sortOrder: input.sortOrder ?? Math.max(0, ...siblings.map((module) => module.sortOrder)) + 10,
@@ -132,7 +132,7 @@ export const modulesMock: ModulesRepository = {
   },
   async navigation() {
     await simulateLatency(150);
-    const hidden = new Set<string>();
+    const hidden = new Set<number>();
     const entries: NavigationEntry[] = [];
     for (const module of inMenuOrder()) {
       if (!module.isActive || !module.isVisible || (module.parentId && hidden.has(module.parentId))) {

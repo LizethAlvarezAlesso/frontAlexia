@@ -33,4 +33,6 @@ export interface NavigationSection {
   id: string;
   label: string;
   items: NavigationItem[];
+  /** Solo en secciones que son un módulo padre: el menú lateral la muestra como acordeón. */
+  icon?: ReactNode;
 }

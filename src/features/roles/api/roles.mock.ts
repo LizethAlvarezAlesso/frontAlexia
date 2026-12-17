@@ -12,18 +12,19 @@ const MODULES: [code: string, name: string, actions: [string, string][]][] = [
   ['admin.audit', 'Auditoría', [['access', 'Acceder'], ['read', 'Consultar']]],
 ];
 
-const CATALOG: PermissionOption[] = MODULES.flatMap(([moduleCode, moduleName, actions]) =>
+const CATALOG: PermissionOption[] = MODULES.flatMap(([moduleCode, moduleName, actions], moduleIndex) =>
   actions.map(([action, name]) => ({
-    id: `demo-permission-${moduleCode}.${action}`,
+    id: 0,
     code: `${moduleCode}.${action}`,
     name,
     action,
-    moduleId: `demo-module-${moduleCode}`,
+    moduleId: moduleIndex + 1,
     moduleCode,
     moduleName,
     grantable: true,
   })),
-);
+).map((permission, index) => ({ ...permission, id: index + 1 }));
+const permissionId = (code: string) => CATALOG.find((permission) => permission.code === code)?.id ?? 0;
 
 const NOW = new Date().toISOString();
 const role = (data: Pick<RoleDetail, 'id' | 'code' | 'name'> & Partial<RoleDetail>): RoleDetail => ({
@@ -40,28 +41,28 @@ const role = (data: Pick<RoleDetail, 'id' | 'code' | 'name'> & Partial<RoleDetai
 
 let roles: RoleDetail[] = [
   role({
-    id: 'demo-role-1',
+    id: 1,
     code: 'administrator',
-    name: 'Administrador',
+    name: 'Administrador TI',
     description: 'Acceso total al cascarón administrativo.',
     isSystem: true,
     userCount: 1,
     permissionIds: CATALOG.map((permission) => permission.id),
   }),
   role({
-    id: 'demo-role-2',
+    id: 2,
     code: 'consulta',
     name: 'Consulta',
     description: 'Solo lectura de usuarios.',
     userCount: 4,
-    permissionIds: ['demo-permission-dashboard.access', 'demo-permission-admin.users.access', 'demo-permission-admin.users.read'],
+    permissionIds: ['dashboard.access', 'admin.users.access', 'admin.users.read'].map(permissionId),
   }),
-  role({ id: 'demo-role-3', code: 'auditor', name: 'Auditor', isActive: false }),
+  role({ id: 3, code: 'auditor', name: 'Auditor', isActive: false }),
 ];
 let nextId = roles.length + 1;
 
 const problem = (status: number, code: string) => new ApiError(status, code, { code });
-const find = (id: string) => {
+const find = (id: number) => {
   const found = roles.find((candidate) => candidate.id === id);
   if (!found) throw problem(404, 'ROLE_NOT_FOUND');
   return found;
@@ -95,7 +96,7 @@ export const rolesMock: RolesRepository = {
   async create(input) {
     await simulateLatency();
     if (roles.some((candidate) => candidate.code === input.code)) throw problem(409, 'ROLE_ALREADY_EXISTS');
-    const created = withCount(role({ ...input, id: `demo-role-${nextId++}` }));
+    const created = withCount(role({ ...input, id: nextId++ }));
     roles = [...roles, created];
     return created;
   },

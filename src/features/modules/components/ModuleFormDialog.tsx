@@ -24,7 +24,8 @@ const typeOptions = [
 const toFormValues = (module: AppModule): ModuleFormValues => ({
   name: module.name,
   type: module.type,
-  parentId: module.parentId ?? '',
+  // Los selectores trabajan con texto: '' es «sin padre»; la página lo convierte a número.
+  parentId: module.parentId === null ? '' : String(module.parentId),
   slug: module.slug,
   icon: module.icon ?? '',
   description: module.description ?? '',
@@ -90,11 +91,11 @@ export function ModuleFormDialog({
       ...parents
         // Un módulo no puede ir dentro de sí mismo, y el menú admite tres niveles.
         .filter((parent) => !(module && isInside(parent, module)) && parent.depth < MAX_MODULE_DEPTH)
-        .map((parent) => ({ value: parent.id, label: `${'— '.repeat(parent.depth - 1)}${parent.name}` })),
+        .map((parent) => ({ value: String(parent.id), label: `${'— '.repeat(parent.depth - 1)}${parent.name}` })),
     ],
     [parents, module],
   );
-  const parent = parents.find((candidate) => candidate.id === parentId);
+  const parent = parents.find((candidate) => String(candidate.id) === parentId);
   const route = previewRoute(parent, slug);
   const routeHelp =
     type === 'GROUP' ? `Sus pantallas quedarán en ${route}/…` : `La pantalla se abrirá en ${route}`;

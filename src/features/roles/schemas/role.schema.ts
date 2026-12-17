@@ -12,7 +12,7 @@ export const roleSchema = z.object({
     .regex(ROLE_CODE_PATTERN, 'Usa minúsculas, números y guiones bajos; empieza con una letra'),
   description: z.string().trim().max(ROLE_DESCRIPTION_MAX_LENGTH, `Máximo ${ROLE_DESCRIPTION_MAX_LENGTH} caracteres`),
   isActive: z.boolean(),
-  permissionIds: z.array(z.string()),
+  permissionIds: z.array(z.number().int().positive()),
 });
 
 export type RoleFormValues = z.infer<typeof roleSchema>;

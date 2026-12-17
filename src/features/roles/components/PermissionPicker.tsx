@@ -11,8 +11,8 @@ import { groupByModule } from '../utils/role.utils';
 
 interface PermissionPickerProps {
   options: PermissionOption[];
-  value: string[];
-  onChange: (value: string[]) => void;
+  value: number[];
+  onChange: (value: number[]) => void;
   /** Todo de solo lectura (roles de la plataforma). */
   readOnly?: boolean;
 }
@@ -28,7 +28,7 @@ export function PermissionPicker({ options, value, onChange, readOnly = false }:
   const hintId = useId();
   const canToggle = (option: PermissionOption) => !readOnly && (option.grantable || selected.has(option.id));
 
-  const toggle = (ids: string[], checked: boolean) => {
+  const toggle = (ids: number[], checked: boolean) => {
     const next = new Set(selected);
     for (const id of ids) {
       if (checked) next.add(id);

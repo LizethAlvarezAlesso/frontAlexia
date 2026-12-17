@@ -1,4 +1,3 @@
-import ContentCopyOutlined from '@mui/icons-material/ContentCopyOutlined';
 import Avatar from '@mui/material/Avatar';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
@@ -8,16 +7,17 @@ import {
   DataTable,
   ErrorState,
   RowActionsMenu,
+  type RowAction,
   StatusChip,
   type ColumnDef,
   type DataTableProps,
   type TableFilter,
   type TableSort,
 } from '@shared/ui';
-import { USER_STATUSES } from '../constants';
+import { LISTED_USER_STATUSES, USER_STATUSES } from '../constants';
 import type { OrganizationUser, UserStatus } from '../types';
 
-const statusOptions = (Object.keys(USER_STATUSES) as UserStatus[]).map((value) => ({
+const statusOptions = LISTED_USER_STATUSES.map((value: UserStatus) => ({
   value,
   label: USER_STATUSES[value].label,
 }));
@@ -99,11 +99,12 @@ interface UsersTableProps extends ControlledTableProps {
   /** Hay una búsqueda activa fuera de la tabla. */
   isSearching: boolean;
   onRetry: () => void;
-  onCopyEmail: (user: OrganizationUser) => void;
+  /** Acciones de la fila según los permisos de quien consulta (las decide la página). */
+  getRowActions: (user: OrganizationUser) => RowAction[];
 }
 
 /** Presentación: recibe datos y callbacks, no sabe de la API. */
-export function UsersTable({ users, total, isSearching, onCopyEmail, ...table }: UsersTableProps) {
+export function UsersTable({ users, total, isSearching, getRowActions, ...table }: UsersTableProps) {
   return (
     <DataTable<OrganizationUser>
       {...table}
@@ -120,12 +121,7 @@ export function UsersTable({ users, total, isSearching, onCopyEmail, ...table }:
       renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
       rowActionsHeader="Acciones"
       rowActions={({ row }) => (
-        <RowActionsMenu
-          label={row.name}
-          actions={[
-            { label: 'Copiar correo', icon: <ContentCopyOutlined fontSize="small" />, onClick: () => onCopyEmail(row) },
-          ]}
-        />
+        <RowActionsMenu label={row.name} actions={getRowActions(row)} />
       )}
     />
   );

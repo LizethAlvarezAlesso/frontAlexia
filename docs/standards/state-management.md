@@ -8,7 +8,7 @@
 | Interfaz local | `useState`, `useDisclosure` |
 | Preferencias visuales | `usePersistentState` (nunca datos sensibles) |
 | Transversal de interfaz | Context, solo si hace falta (`NotificationsProvider`) |
-| Tema | Theme de MUI |
+| Tema (modo y paleta) | `ThemePreferencesProvider` en `app/theme` (ver Theme Preferences en frontend.md) |
 
 No se usan Redux ni Zustand. No copies datos del servidor a `useState`.
 

@@ -29,7 +29,8 @@ export function WelcomeBanner({
         colorScheme: 'dark',
         borderRadius: `${theme.alexia.radius.md}px`,
         color: theme.alexia.onDarkText.primary,
-        background: theme.alexia.gradients.brandPanel,
+        // Superficie de marca de la paleta activa (en Alexia, idéntica a la del login).
+        background: (theme.vars ?? theme).palette.brandSurface.background,
         px: { xs: 2.5, sm: 4 },
         py: { xs: 3, sm: 4 },
       })}

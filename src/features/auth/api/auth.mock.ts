@@ -47,13 +47,25 @@ const MOCK_PERMISSIONS: Record<Role, Permission[]> = {
   admin: [
     ...EDITOR_PERMISSIONS,
     'clients:delete',
+    'users:access',
     'users:read',
     'users:create',
+    'users:update',
+    'users:suspend',
+    'users:revoke_sessions',
+    'users:delete',
     'modules:read',
     'modules:manage',
     'roles:read',
     'roles:manage',
     'permissions:read',
+    'permissions:manage',
+    'permissions:assign',
+    'security_groups:access',
+    'security_groups:read',
+    'security_groups:manage',
+    'security_groups:delegate',
+    'roles:assign',
     'organizations:read',
     'audit:read',
     'settings:read',
@@ -78,7 +90,7 @@ const accounts = new Map<string, MockAccount>([
     MOCK_DEMO_ACCOUNT.email,
     {
       password: MOCK_DEMO_ACCOUNT.password,
-      user: { id: 'demo-1', name: 'Equipo Alexia', email: MOCK_DEMO_ACCOUNT.email, role: 'admin', emailVerified: true },
+      user: { id: 1, name: 'Equipo Alexia', email: MOCK_DEMO_ACCOUNT.email, role: 'admin', emailVerified: true },
     },
   ],
 ]);
@@ -146,7 +158,7 @@ export const authMock: AuthRepository = {
     if (accounts.has(key)) throw new ApiError(409, 'Conflict', { code: 'REGISTRATION_FAILED' });
     accounts.set(key, {
       password,
-      user: { id: crypto.randomUUID(), name: fullName, email: key, role: 'viewer', emailVerified: false },
+      user: { id: accounts.size + 1, name: fullName, email: key, role: 'viewer', emailVerified: false },
     });
     return { email: key, requiresEmailVerification: true };
   },
@@ -163,6 +175,22 @@ export const authMock: AuthRepository = {
 
   async refresh() {
     return sessionStore.read() !== null;
+  },
+
+  async changePassword({ currentPassword, newPassword }) {
+    await simulateLatency(LATENCY_MS);
+    const user = sessionStore.read();
+    const account = user ? accounts.get(user.email.toLowerCase()) : undefined;
+    if (!user || !account) throw new ApiError(401, 'Unauthorized', { code: 'AUTHENTICATION_REQUIRED' });
+    if (account.password !== currentPassword) {
+      throw new ApiError(400, 'Invalid current password', { code: 'CURRENT_PASSWORD_INVALID' });
+    }
+    if (newPassword === currentPassword) {
+      throw new ApiError(400, 'Same password', { code: 'PASSWORD_POLICY_VIOLATION' });
+    }
+    account.password = newPassword;
+    account.user = { ...account.user, mustChangePassword: false };
+    sessionStore.write({ ...user, mustChangePassword: false }, localStorage.getItem(SESSION_KEY) !== null);
   },
 
   async forgotPassword({ email }) {

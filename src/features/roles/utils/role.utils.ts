@@ -14,7 +14,7 @@ export function toRoleCode(name: string): string {
 }
 
 export interface PermissionGroup {
-  moduleId: string;
+  moduleId: number;
   moduleName: string;
   moduleCode: string;
   permissions: PermissionOption[];
@@ -22,7 +22,7 @@ export interface PermissionGroup {
 
 /** Agrupa el catálogo por módulo, en el orden recibido. */
 export function groupByModule(options: readonly PermissionOption[]): PermissionGroup[] {
-  const groups = new Map<string, PermissionGroup>();
+  const groups = new Map<number, PermissionGroup>();
   for (const option of options) {
     const group = groups.get(option.moduleId) ?? {
       moduleId: option.moduleId,

@@ -7,5 +7,6 @@ export const modulesQueryKeys = {
   /** Padres posibles del formulario. */
   parents: () => [...modulesQueryKeys.all, 'parents'] as const,
   /** Menú de la persona con sesión: cambia cuando se edita el catálogo. */
-  navigation: (userId: string) => [...modulesQueryKeys.all, 'navigation', userId] as const,
+  navigation: (userId: number, permissions = '') =>
+    [...modulesQueryKeys.all, 'navigation', userId, permissions] as const,
 };

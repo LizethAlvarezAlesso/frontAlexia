@@ -3,6 +3,7 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Collapse from '@mui/material/Collapse';
+import IconButton from '@mui/material/IconButton';
 import List from '@mui/material/List';
 import ListItem from '@mui/material/ListItem';
 import ListItemButton from '@mui/material/ListItemButton';
@@ -10,8 +11,9 @@ import ListItemIcon from '@mui/material/ListItemIcon';
 import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Tooltip from '@mui/material/Tooltip';
-import type { Theme } from '@mui/material/styles';
+import { useTheme, type Theme } from '@mui/material/styles';
 import { Link, useLocation } from 'react-router';
+import { SidebarExpansionContext, useSidebarExpansion } from '../hooks/useSidebarExpansion';
 import type { NavigationItem } from '../types/navigation.types';
 import { getNavigationLinks, hasActiveDescendant, isPathActive } from '../utils/navigation.utils';
 
@@ -25,7 +27,7 @@ const rowStyles = (theme: Theme) => ({
   py: 0.5,
   gap: 1.5,
   borderRadius: `${theme.alexia.radius.sm}px`,
-  color: theme.alexia.onDarkText.secondary,
+  color: (theme.vars ?? theme).palette.sidebar.textSecondary,
   whiteSpace: 'nowrap',
   overflow: 'hidden',
 });
@@ -35,14 +37,18 @@ const buttonStyles = (theme: Theme) => ({
   transition: theme.transitions.create(['background-color', 'color'], {
     duration: theme.alexia.motion.duration.hover,
   }),
-  '&:hover': { color: theme.alexia.onDarkText.primary },
-  '&.Mui-focusVisible': { outline: '2px solid', outlineColor: 'primary.main', outlineOffset: -2 },
-  '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': {
-    // Violeta de marca en ambos esquemas: con texto blanco cumple contraste AA.
-    bgcolor: theme.alexia.colors.primary,
-    color: theme.alexia.onDarkText.primary,
+  '&:hover': {
+    color: (theme.vars ?? theme).palette.sidebar.text,
+    bgcolor: (theme.vars ?? theme).palette.sidebar.hoverBackground,
   },
-  '&.Mui-selected.Mui-focusVisible': { outlineColor: theme.alexia.onDarkText.primary },
+  '&.Mui-focusVisible': { outline: '2px solid', outlineColor: (theme.vars ?? theme).palette.sidebar.focusRing, outlineOffset: -2 },
+  '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected.Mui-focusVisible': {
+    // Primario de la paleta en ambos esquemas: con texto blanco cumple contraste AA.
+    bgcolor: (theme.vars ?? theme).palette.sidebar.activeBackground,
+    color: (theme.vars ?? theme).palette.sidebar.activeText,
+    '& .MuiListItemIcon-root': { color: (theme.vars ?? theme).palette.sidebar.activeIcon },
+  },
+  '&.Mui-selected.Mui-focusVisible': { outlineColor: (theme.vars ?? theme).palette.sidebar.text },
 });
 
 interface RowContentProps {
@@ -79,6 +85,20 @@ function RowContent({ item, isCollapsed, isEmphasized = false, end }: RowContent
   );
 }
 
+/** Cerrado apunta a la derecha (›) y abierto hacia abajo (⌄): la forma acompaña al color. */
+const Chevron = ({ isOpen }: { isOpen: boolean }) => (
+  <ExpandMore
+    fontSize="small"
+    sx={(theme) => ({
+      transform: isOpen ? 'none' : 'rotate(-90deg)',
+      transition: theme.transitions.create('transform', {
+        duration: theme.alexia.motion.duration.layout,
+        easing: theme.alexia.motion.easing.out,
+      }),
+    })}
+  />
+);
+
 const Badge = ({ value }: { value: string | number }) => (
   <Chip component="span" size="small" color="primary" label={value} sx={{ height: 20, fontSize: '0.6875rem' }} />
 );
@@ -89,15 +109,17 @@ export interface SidebarNavItemProps {
   onNavigate?: () => void;
   /** Nivel de anidación, para la sangría. */
   depth?: number;
+  /** Ids de los submenús que contienen a este elemento, de la raíz hacia abajo. */
+  ancestors?: readonly string[];
 }
 
 /** Elemento del menú: enlace, submenú o módulo aún no disponible. Se anida sin límite de niveles. */
-export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0 }: SidebarNavItemProps) {
+export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0, ancestors = [] }: SidebarNavItemProps) {
   const { pathname } = useLocation();
+  const theme = useTheme();
   const submenuId = useId();
+  const { expansion, isRoot } = useSidebarExpansion();
   const isChildActive = hasActiveDescendant(item, pathname);
-  // Hasta que el usuario decida, el submenú se abre solo si contiene la página actual.
-  const [openPreference, setOpenPreference] = useState<boolean | null>(null);
   const [flyoutAnchor, setFlyoutAnchor] = useState<HTMLElement | null>(null);
 
   const indent = { pl: depth * 2 };
@@ -110,7 +132,7 @@ export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0 }: Sid
           <Box
             sx={[
               rowStyles,
-              (theme) => ({ display: 'flex', alignItems: 'center', width: '100%', color: theme.alexia.onDarkText.muted }),
+              (theme) => ({ display: 'flex', alignItems: 'center', width: '100%', color: (theme.vars ?? theme).palette.sidebar.disabledText }),
             ]}
           >
             <RowContent
@@ -129,49 +151,90 @@ export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0 }: Sid
   }
 
   if (item.children && item.children.length > 0) {
-    const isOpen = !isCollapsed && (openPreference ?? isChildActive);
+    const { children, path } = item;
+    // Hasta que el usuario elija, se abre solo si contiene la página actual.
+    const isOpen = !isCollapsed && expansion.isOpen(ancestors, item.id, isChildActive);
     const isFlyoutOpen = isCollapsed && flyoutAnchor !== null;
-    const handleClick = (event: MouseEvent<HTMLElement>) =>
-      isCollapsed ? setFlyoutAnchor(event.currentTarget) : setOpenPreference(!isOpen);
+    const isSelfActive = isPathActive(path, pathname);
+    // Cerrado o contraído, el padre señala que la página actual está dentro.
+    const isSelected = isSelfActive || (isChildActive && !isOpen);
+    const toggle = () => expansion.toggle(ancestors, item.id, isOpen);
+    const openFlyout = (event: MouseEvent<HTMLElement>) => setFlyoutAnchor(event.currentTarget);
+    const content = (
+      <RowContent
+        item={item}
+        isCollapsed={isCollapsed}
+        isEmphasized={isSelfActive || isChildActive}
+        end={path === undefined && <Chevron isOpen={isOpen} />}
+      />
+    );
 
-    return (
-      <ListItem disablePadding sx={[indent, { display: 'block' }]}>
+    const tree = (
+      <ListItem disablePadding sx={[indent, { display: 'block', position: 'relative' }]}>
         <Tooltip title={isCollapsed ? item.label : ''} {...tooltipProps}>
-          <ListItemButton
-            onClick={handleClick}
-            // Contraído o cerrado, el padre señala que la página actual está dentro.
-            selected={isChildActive && !isOpen}
-            aria-expanded={isOpen || isFlyoutOpen}
-            aria-haspopup={isCollapsed ? 'menu' : undefined}
-            aria-controls={isOpen ? submenuId : undefined}
-            sx={buttonStyles}
-          >
-            <RowContent
-              item={item}
-              isCollapsed={isCollapsed}
-              isEmphasized={isChildActive}
-              end={
-                <ExpandMore
-                  fontSize="small"
-                  sx={(theme) => ({
-                    transform: isOpen ? 'rotate(180deg)' : 'none',
-                    transition: theme.transitions.create('transform', { duration: theme.alexia.motion.duration.layout }),
-                  })}
-                />
-              }
-            />
-          </ListItemButton>
+          {path === undefined ? (
+            <ListItemButton
+              onClick={isCollapsed ? openFlyout : toggle}
+              selected={isSelected}
+              aria-expanded={isOpen || isFlyoutOpen}
+              aria-haspopup={isCollapsed ? 'menu' : undefined}
+              aria-controls={isOpen ? submenuId : undefined}
+              sx={buttonStyles}
+            >
+              {content}
+            </ListItemButton>
+          ) : (
+            // Con ruta propia: el enlace navega y el chevron, aparte, abre los hijos.
+            <ListItemButton
+              component={Link}
+              to={path}
+              selected={isSelected}
+              aria-current={isSelfActive ? 'page' : undefined}
+              aria-haspopup={isCollapsed ? 'menu' : undefined}
+              aria-expanded={isCollapsed ? isFlyoutOpen : undefined}
+              onClick={(event: MouseEvent<HTMLElement>) => {
+                if (isCollapsed) {
+                  event.preventDefault();
+                  openFlyout(event);
+                } else onNavigate?.();
+              }}
+              sx={[buttonStyles, !isCollapsed && { pr: 6 }]}
+            >
+              {content}
+            </ListItemButton>
+          )}
         </Tooltip>
+        {path !== undefined && !isCollapsed && (
+          <IconButton
+            size="small"
+            onClick={toggle}
+            aria-label={`${isOpen ? 'Ocultar' : 'Mostrar'} submódulos de ${item.label}`}
+            aria-expanded={isOpen}
+            aria-controls={isOpen ? submenuId : undefined}
+            sx={(t) => ({
+              position: 'absolute',
+              top: (t.alexia.layout.touchTarget - 32) / 2,
+              right: 4,
+              width: 32,
+              height: 32,
+              color: 'inherit',
+              '&.Mui-focusVisible': { outline: '2px solid', outlineColor: (t.vars ?? t).palette.sidebar.focusRing },
+            })}
+          >
+            <Chevron isOpen={isOpen} />
+          </IconButton>
+        )}
 
-        <Collapse in={isOpen} unmountOnExit>
+        <Collapse in={isOpen} timeout={theme.alexia.motion.duration.layout} easing={theme.alexia.motion.easing.out} unmountOnExit>
           <List id={submenuId} disablePadding sx={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 0.5, pt: 0.5 }}>
-            {item.children.map((child) => (
+            {children.map((child) => (
               <SidebarNavItem
                 key={child.id}
                 item={child}
                 isCollapsed={isCollapsed}
                 onNavigate={onNavigate}
                 depth={depth + 1}
+                ancestors={[...ancestors, item.id]}
               />
             ))}
           </List>
@@ -184,18 +247,19 @@ export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0 }: Sid
           anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
           slotProps={{ list: { 'aria-label': item.label } }}
         >
-          {getNavigationLinks(item.children).map(({ id, label, path }) => (
+          {getNavigationLinks([item]).map(({ id, label, path: linkPath }) => (
             <MenuItem
               key={id}
               component={Link}
-              to={path}
-              selected={isPathActive(path, pathname)}
+              to={linkPath}
+              selected={isPathActive(linkPath, pathname)}
+              aria-current={isPathActive(linkPath, pathname) ? 'page' : undefined}
               onClick={() => {
                 setFlyoutAnchor(null);
                 onNavigate?.();
               }}
-              sx={(theme) => ({
-                minHeight: { xs: theme.alexia.layout.touchTarget, sm: theme.alexia.layout.touchTarget },
+              sx={(t) => ({
+                minHeight: { xs: t.alexia.layout.touchTarget, sm: t.alexia.layout.touchTarget },
               })}
             >
               {label}
@@ -204,6 +268,7 @@ export function SidebarNavItem({ item, isCollapsed, onNavigate, depth = 0 }: Sid
         </Menu>
       </ListItem>
     );
+    return isRoot ? <SidebarExpansionContext value={expansion}>{tree}</SidebarExpansionContext> : tree;
   }
 
   if (!item.path) return null;

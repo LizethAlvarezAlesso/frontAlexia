@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import Logout from '@mui/icons-material/Logout';
+import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import PersonOutlined from '@mui/icons-material/PersonOutlined';
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined';
 import TuneOutlined from '@mui/icons-material/TuneOutlined';
@@ -14,7 +15,8 @@ import MenuList from '@mui/material/MenuList';
 import Popover from '@mui/material/Popover';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { CanAccess, ROLE_LABELS, useAuth } from '@features/auth';
+import { useNavigate } from 'react-router';
+import { AUTH_ROUTES, CanAccess, ROLE_LABELS, useAuth } from '@features/auth';
 import { getInitials } from '@shared/lib';
 
 interface MenuEntryProps {
@@ -49,6 +51,7 @@ function MenuEntry({ icon, label, onClick }: MenuEntryProps) {
 export function UserMenu({ onOpenPreferences }: { onOpenPreferences: () => void }) {
   const { user, logout, isLoggingOut } = useAuth();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
+  const navigate = useNavigate();
   if (!user) return null;
 
   const close = () => setAnchor(null);
@@ -70,7 +73,7 @@ export function UserMenu({ onOpenPreferences }: { onOpenPreferences: () => void 
               fontSize: '0.8125rem',
               fontWeight: 600,
               color: 'common.white',
-              bgcolor: theme.alexia.colors.primary,
+              bgcolor: (theme.vars ?? theme).palette.sidebar.activeBackground,
             })}
           >
             {getInitials(user.name)}
@@ -107,10 +110,18 @@ export function UserMenu({ onOpenPreferences }: { onOpenPreferences: () => void 
           <MenuEntry icon={<PersonOutlined fontSize="small" />} label="Mi perfil" />
           <MenuEntry
             icon={<TuneOutlined fontSize="small" />}
-            label="Preferencias"
+            label="Personalizar apariencia"
             onClick={() => {
               close();
               onOpenPreferences();
+            }}
+          />
+          <MenuEntry
+            icon={<KeyOutlined fontSize="small" />}
+            label="Cambiar contraseña"
+            onClick={() => {
+              close();
+              void navigate(AUTH_ROUTES.changePassword);
             }}
           />
           <CanAccess permission="settings:read">

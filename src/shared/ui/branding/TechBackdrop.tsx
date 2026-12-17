@@ -1,4 +1,5 @@
 import Box from '@mui/material/Box';
+import type { Theme } from '@mui/material/styles';
 import { drift, twinkle, waveFlow } from '@shared/theme';
 
 const WAVE_VIEWBOX_WIDTH = 1600;
@@ -36,28 +37,46 @@ const PARTICLES = [
   { x: 92, y: 82, size: 3, delayS: 6, durationS: 20 },
 ];
 
+const WAVE_STROKE_KEYS = ['waveStroke1', 'waveStroke2', 'waveStroke3'] as const;
+
+/** Trazo de cada onda: colores de la superficie de marca de la paleta activa. */
+const waveStroke = (theme: Theme, index: number) =>
+  (theme.vars ?? theme).palette.brandSurface[WAVE_STROKE_KEYS[index % WAVE_STROKE_KEYS.length] ?? 'waveStroke1'];
+
 export interface TechBackdropProps {
   /** Versión ligera: sin ondas ni partículas. */
   simplified?: boolean;
   /** Franja que ocupan las ondas, en % del alto. Muévela si cruzan el texto. */
   waveArea?: { top: string; height: string };
+  /** `subtle`: a media intensidad, para superficies de trabajo con texto encima (menú lateral). */
+  intensity?: 'full' | 'subtle';
 }
 
 const DEFAULT_WAVE_AREA = { top: '36%', height: '18%' };
 
 /**
- * Fondo tecnológico decorativo: retícula de puntos, iluminación violeta,
+ * Fondo tecnológico decorativo: retícula de puntos, iluminación con los colores de la paleta,
  * ondas digitales y partículas. Solo anima transform y opacity, en ciclos lentos.
  * Queda fuera del árbol de accesibilidad.
  */
-export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA }: TechBackdropProps) {
+export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA, intensity = 'full' }: TechBackdropProps) {
   return (
-    <Box aria-hidden="true" sx={{ position: 'absolute', inset: 0, zIndex: -1, pointerEvents: 'none', overflow: 'hidden' }}>
+    <Box
+      aria-hidden="true"
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        zIndex: -1,
+        pointerEvents: 'none',
+        overflow: 'hidden',
+        opacity: intensity === 'subtle' ? 0.5 : 1,
+      }}
+    >
       <Box
         sx={(theme) => ({
           position: 'absolute',
           inset: 0,
-          backgroundImage: theme.alexia.decorative.dotGrid,
+          backgroundImage: (theme.vars ?? theme).palette.brandSurface.dotGrid,
           backgroundSize: theme.alexia.decorative.dotGridSize,
           maskImage: theme.alexia.decorative.dotGridMask,
         })}
@@ -69,7 +88,7 @@ export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA 
           aspectRatio: '1',
           top: '-22%',
           left: '-18%',
-          background: theme.alexia.gradients.glowPrimary,
+          background: (theme.vars ?? theme).palette.brandSurface.glowPrimary,
           animation: `${drift} 18s ease-in-out infinite`,
         })}
       />
@@ -80,7 +99,7 @@ export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA 
           aspectRatio: '1',
           bottom: '-18%',
           right: '-20%',
-          background: theme.alexia.gradients.glowSecondary,
+          background: (theme.vars ?? theme).palette.brandSurface.glowSecondary,
           animation: `${drift} 20s ease-in-out -6s infinite reverse`,
         })}
       />
@@ -106,7 +125,7 @@ export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA 
               fill="none"
               strokeWidth={wave.strokeWidth}
               vectorEffect="non-scaling-stroke"
-              sx={(theme) => ({ stroke: theme.alexia.decorative.waveStrokes[index] })}
+              sx={(theme) => ({ stroke: waveStroke(theme, index) })}
             />
           </Box>
         ))}
@@ -122,7 +141,7 @@ export function TechBackdrop({ simplified = false, waveArea = DEFAULT_WAVE_AREA 
               width: particle.size,
               height: particle.size,
               borderRadius: '50%',
-              bgcolor: theme.alexia.decorative.particle,
+              bgcolor: (theme.vars ?? theme).palette.brandSurface.particle,
               opacity: 0.15,
               animation: `${twinkle} ${particle.durationS}s ease-in-out ${particle.delayS}s infinite`,
             })}

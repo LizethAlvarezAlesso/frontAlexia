@@ -1,4 +1,3 @@
-import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -9,7 +8,7 @@ import { ApiError } from '@shared/api';
 import { NotificationsProvider } from '@shared/ui';
 import { clientsApi } from '../../features/clients/api/clients.api';
 import ClientsPage from '../../features/clients/pages/ClientsPage';
-import { theme } from '../theme';
+import { ThemePreferencesProvider } from '../theme';
 
 function renderPage(role: Role = 'admin') {
   localStorage.setItem(
@@ -17,7 +16,7 @@ function renderPage(role: Role = 'admin') {
     JSON.stringify({ id: '1', name: 'Ana Ruiz', email: 'ana@ejemplo.com', role, emailVerified: true }),
   );
   render(
-    <ThemeProvider theme={theme}>
+    <ThemePreferencesProvider>
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <NotificationsProvider>
           <MemoryRouter>
@@ -25,7 +24,7 @@ function renderPage(role: Role = 'admin') {
           </MemoryRouter>
         </NotificationsProvider>
       </QueryClientProvider>
-    </ThemeProvider>,
+    </ThemePreferencesProvider>,
   );
   return userEvent.setup();
 }
