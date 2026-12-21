@@ -53,7 +53,7 @@ export function DelegateAdminDrawer({
     <SideDrawer
       open={open}
       title={admin ? `Cambiar vigencia de ${admin.displayName}` : 'Delegar administración'}
-      description="Un administrador delegado asigna roles y permisos del catálogo del grupo a sus integrantes. No puede agregar ni retirar integrantes."
+      description="Un administrador delegado asigna a los integrantes roles y permisos del catálogo del grupo, crea cuentas nuevas en el grupo y retira integrantes. No agrega personas que ya existen ni administra cuentas."
       busy={saving}
       onClose={onClose}
       onSubmit={(event) => void handleSubmit(onSubmit)(event)}

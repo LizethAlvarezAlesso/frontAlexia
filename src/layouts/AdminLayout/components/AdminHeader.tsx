@@ -7,6 +7,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import type { Theme } from '@mui/material/styles';
 import { sweepX } from '@shared/theme';
+import { AssistantTrigger } from '@features/ai-assistant';
 import { NotificationMenu } from '@features/notifications';
 import { AlexiaLogo, Breadcrumbs, type BreadcrumbItem } from '@shared/ui';
 import { AppearanceButton } from './appearance/AppearanceButton';
@@ -47,7 +48,8 @@ export function AdminHeader({
         zIndex: 'appBar',
         display: 'flex',
         alignItems: 'center',
-        gap: 1,
+        // En móvil los botones (44 px de área táctil) van juntos para que quepan hasta en 360 px.
+        gap: { xs: 0, sm: 1 },
         height: theme.alexia.layout.headerHeight,
         px: { xs: 1, sm: 2 },
         borderBottom: 1,
@@ -123,6 +125,7 @@ export function AdminHeader({
       </Tooltip>
 
       <AppearanceButton open={arePreferencesOpen} onClick={onOpenPreferences} />
+      <AssistantTrigger />
       <NotificationMenu />
       <UserMenu onOpenPreferences={onOpenPreferences} />
     </Box>

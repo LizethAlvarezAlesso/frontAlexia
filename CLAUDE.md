@@ -44,7 +44,7 @@ Nunca afirmes que una validación pasó sin haberla ejecutado. Reporta los error
 
 ## Requiere autorización
 
-Instalar o actualizar dependencias, cambiar contratos o URLs públicas, hacer commit o push, cambiar de rama y cualquier acción destructiva. No se usan Redux, Zustand, Axios ni microfrontends.
+Instalar o actualizar dependencias, cambiar contratos o URLs públicas, hacer commit o push, cambiar de rama y cualquier acción destructiva. No se usan Redux, Axios ni microfrontends. Zustand solo para estado de cliente compartido entre partes del layout (p. ej. Alexia AI, aprobado el 2026-12-18); el estado del servidor va en TanStack Query.
 
 ## Documentación
 

@@ -21,6 +21,11 @@ export const env = {
   useMocks: (import.meta.env.VITE_USE_MOCKS ?? 'true') === 'true',
   /** Proveedores OAuth/OIDC habilitados en el backend, p. ej. "google,microsoft". */
   oauthProviders: parseList(import.meta.env.VITE_OAUTH_PROVIDERS),
+  /**
+   * Transporte de Alexia AI: `mock` (respuestas simuladas, solo si se pide) o `pending` (sin
+   * servicio todavía: «no disponible»). Cualquier otro valor equivale a `pending`.
+   */
+  aiAssistantTransport: import.meta.env.VITE_AI_ASSISTANT_TRANSPORT === 'mock' ? ('mock' as const) : ('pending' as const),
   legal: {
     termsUrl: import.meta.env.VITE_TERMS_URL || DEFAULT_TERMS_URL,
     privacyUrl: import.meta.env.VITE_PRIVACY_URL || DEFAULT_PRIVACY_URL,

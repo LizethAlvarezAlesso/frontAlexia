@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import KeyOutlined from '@mui/icons-material/KeyOutlined';
+import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import PersonRemoveOutlined from '@mui/icons-material/PersonRemoveOutlined';
 import Box from '@mui/material/Box';
@@ -20,12 +21,13 @@ import {
   type ColumnDef,
   type RowAction,
 } from '@shared/ui';
-import { ACCOUNT_STATUSES } from '../constants';
-import { useAddMember, useRemoveMember } from '../hooks/useSecurityGroupMutations';
-import { useGroupMembers } from '../hooks/useSecurityGroups';
+import { ACCOUNT_STATUSES, GROUP_PAGE_SIZE_MAX } from '../constants';
+import { useAddMember, useCreateMemberAccount, useRemoveMember } from '../hooks/useSecurityGroupMutations';
+import { useGroupAdmins, useGroupMembers } from '../hooks/useSecurityGroups';
 import type { GroupMember, SecurityGroup } from '../types';
 import { securityGroupErrorMessage } from '../utils/securityGroupError.utils';
 import { AddMemberDrawer } from './members/AddMemberDrawer';
+import { NewMemberAccountDrawer } from './members/NewMemberAccountDrawer';
 import { MemberAccessDialog } from './MemberAccessDialog';
 import { PersonCell } from './PersonCell';
 import { SectionHeader } from './SectionHeader';
@@ -61,8 +63,9 @@ const columns: ColumnDef<GroupMember>[] = [
 ];
 
 /**
- * Integrantes del grupo. Solo TI (`canManage`) agrega o retira personas; TI o un delegado del
- * grupo (`canAdminister`) administra su acceso dentro del grupo.
+ * Integrantes del grupo. Solo TI (`canManage`) agrega personas que ya existen. TI o un delegado
+ * del grupo (`canAdminister`) crea cuentas nuevas en el grupo, retira integrantes y administra su
+ * acceso. Un delegado no retira a quien administra el grupo (ni a sí mismo); el backend lo valida.
  */
 export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
   const notify = useNotify();
@@ -71,17 +74,24 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search);
   const [adding, setAdding] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<GroupMember>();
   const canManage = group.capabilities.canManage;
   const canAdminister = group.capabilities.canAdminister;
   const { user: currentUser } = useAuth();
   const [accessFor, setAccessFor] = useState<GroupMember>();
 
+  // Para un delegado: quienes administran el grupo no se pueden retirar desde aquí.
+  const admins = useGroupAdmins(group.id, { page: 0, pageSize: GROUP_PAGE_SIZE_MAX, search: '' }, canAdminister && !canManage);
+  const adminIds = new Set((admins.data?.items ?? []).map((admin) => admin.userId));
+  const canRemove = (member: GroupMember) =>
+    canManage || (canAdminister && admins.data !== undefined && member.userId !== currentUser?.id && !adminIds.has(member.userId));
+
   const actionsFor = (member: GroupMember): RowAction[] => [
     ...(canAdminister
       ? [{ label: 'Administrar acceso', icon: <KeyOutlined fontSize="small" />, onClick: () => setAccessFor(member) }]
       : []),
-    ...(canManage
+    ...(canRemove(member)
       ? [
           {
             label: 'Retirar del grupo',
@@ -96,6 +106,12 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
   const members = useGroupMembers(group.id, { page, pageSize, search: debouncedSearch });
   const addMember = useAddMember(group.id);
   const removeMember = useRemoveMember(group.id);
+  const createAccount = useCreateMemberAccount(group.id);
+
+  const closeCreate = () => {
+    createAccount.reset();
+    setCreating(false);
+  };
 
   const closeAdd = () => {
     addMember.reset();
@@ -110,14 +126,26 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
         count={members.data?.total ?? group.memberCount}
         countLabel={(total) => `${total} integrantes`}
         action={
-          canManage && (
-            <Button startIcon={<PersonAddOutlined />} onClick={() => setAdding(true)} disabled={!group.isActive}>
-              Agregar integrante
-            </Button>
+          canAdminister && (
+            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 1 }}>
+              {canManage && (
+                <Button
+                  variant="outlined"
+                  startIcon={<PersonAddOutlined />}
+                  onClick={() => setAdding(true)}
+                  disabled={!group.isActive}
+                >
+                  Agregar integrante
+                </Button>
+              )}
+              <Button startIcon={<PersonAddAlt1Outlined />} onClick={() => setCreating(true)} disabled={!group.isActive}>
+                Nueva persona
+              </Button>
+            </Stack>
           )
         }
       />
-      {canManage && !group.isActive && (
+      {canAdminister && !group.isActive && (
         <Alert severity="info">El grupo está inactivo: actívalo para agregar integrantes.</Alert>
       )}
       <Box sx={{ maxWidth: { sm: 420 } }}>
@@ -175,6 +203,22 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
             onSuccess: () => {
               notify('Integrante agregado');
               closeAdd();
+            },
+          })
+        }
+      />
+
+      <NewMemberAccountDrawer
+        open={creating}
+        groupName={group.name}
+        saving={createAccount.isPending}
+        error={createAccount.error}
+        onClose={closeCreate}
+        onSubmit={(values) =>
+          createAccount.mutate(values, {
+            onSuccess: () => {
+              notify('Cuenta creada e incorporada al grupo');
+              closeCreate();
             },
           })
         }

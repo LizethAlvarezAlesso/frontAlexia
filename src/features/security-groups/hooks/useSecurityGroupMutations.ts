@@ -10,6 +10,7 @@ import type {
   ExceptionInput,
   GroupChanges,
   GroupInput,
+  NewMemberAccountInput,
 } from '../api/securityGroups.repository';
 import { securityGroupsQueryKeys as keys } from '../query-keys';
 import type { SecurityGroup } from '../types';
@@ -74,6 +75,14 @@ export function useAddMember(groupId: number) {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (userId: number) => securityGroupsApi.addMember(groupId, userId),
+    onSuccess: () => invalidate(keys.membersRoot(groupId), keys.detail(groupId), keys.auditRoot(groupId), keys.lists()),
+  });
+}
+
+export function useCreateMemberAccount(groupId: number) {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (input: NewMemberAccountInput) => securityGroupsApi.createMemberAccount(groupId, input),
     onSuccess: () => invalidate(keys.membersRoot(groupId), keys.detail(groupId), keys.auditRoot(groupId), keys.lists()),
   });
 }

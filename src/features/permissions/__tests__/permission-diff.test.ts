@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { bulkState, diffPermissionSets, isEditablePermission } from '../utils/permission-diff';
+import { diffIdSets } from '@shared/lib';
+import { bulkState } from '@shared/ui';
+import { isEditablePermission } from '../utils/permission-diff';
 
-describe('diffPermissionSets', () => {
+describe('diffIdSets', () => {
   it('separa agregados y retirados; sin cambios es cero', () => {
-    expect(diffPermissionSets(new Set([1, 2]), new Set([2, 3]))).toEqual({ added: [3], removed: [1], total: 2 });
-    expect(diffPermissionSets(new Set([1, 2]), new Set([2, 1])).total).toBe(0);
+    expect(diffIdSets(new Set([1, 2]), new Set([2, 3]))).toEqual({ added: [3], removed: [1], total: 2 });
+    expect(diffIdSets(new Set([1, 2]), new Set([2, 1])).total).toBe(0);
   });
 });
 

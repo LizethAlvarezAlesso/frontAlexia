@@ -21,6 +21,7 @@ export {
 } from './EntityDetail';
 export { KeyValueList, type KeyValueItem, type KeyValueListProps } from './KeyValueList/KeyValueList';
 export { SideDrawer, type SideDrawerProps } from './SideDrawer/SideDrawer';
+export * from './ModuleSelection';
 export { SearchField } from './SearchField/SearchField';
 export { NotFoundPage } from './NotFoundPage/NotFoundPage';
 export { NotificationsProvider, useNotify } from './Notifications/NotificationsProvider';

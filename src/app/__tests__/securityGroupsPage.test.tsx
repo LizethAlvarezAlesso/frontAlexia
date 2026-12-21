@@ -16,6 +16,7 @@ const api = vi.hoisted(() => ({
   members: vi.fn(),
   addMember: vi.fn(),
   removeMember: vi.fn(),
+  createMemberAccount: vi.fn(),
   searchUsers: vi.fn(),
   admins: vi.fn(),
   setAdmin: vi.fn(),
@@ -106,6 +107,7 @@ beforeEach(() => {
   api.searchUsers.mockResolvedValue([{ id: 30, name: 'Diego Cárdenas', email: 'diego@ejemplo.com', username: 'dcardenas' }]);
   api.addMember.mockResolvedValue(undefined);
   api.removeMember.mockResolvedValue(undefined);
+  api.createMemberAccount.mockResolvedValue({ userId: 40 });
   api.setAdmin.mockResolvedValue(undefined);
   api.catalog.mockResolvedValue(CATALOG);
   api.catalogOptions.mockResolvedValue({
@@ -172,25 +174,105 @@ describe('Grupos de seguridad', () => {
     await waitFor(() => expect(api.setAdmin).toHaveBeenCalledWith(7, 21, null));
   });
 
-  it('un delegado no agrega integrantes ni designa administradores', async () => {
+  it('un delegado crea cuentas nuevas en su grupo, pero no agrega personas existentes', async () => {
     api.get.mockResolvedValue({
       ...GROUP,
       administeredByMe: true,
       capabilities: { canManage: false, canDelegate: false, canAdminister: true, canSetDeny: false },
     });
-    renderAt('/admin/security-groups/7?tab=members');
+    const { user } = renderAt('/admin/security-groups/7?tab=members');
     expect(await screen.findByRole('table', { name: 'Integrantes de Finanzas' }, { timeout: 8000 })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Agregar integrante' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /^Acciones de / })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Nueva persona' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Nueva persona' });
+    await user.type(within(drawer).getByRole('textbox', { name: /^Nombre\s*\*?$/ }), 'Donovan');
+    await user.type(within(drawer).getByRole('textbox', { name: /Apellidos/ }), 'Ríos');
+    await user.type(within(drawer).getByRole('textbox', { name: /Correo/ }), 'Donovan@Ejemplo.com');
+    await user.type(within(drawer).getByRole('textbox', { name: /Nombre de usuario/ }), 'drios');
+    await user.type(within(drawer).getByLabelText(/Contraseña temporal/), 'Temporal-2026!');
+    await user.click(within(drawer).getByRole('button', { name: 'Crear cuenta' }));
+    await waitFor(() =>
+      expect(api.createMemberAccount).toHaveBeenCalledWith(7, {
+        firstName: 'Donovan',
+        lastName: 'Ríos',
+        email: 'donovan@ejemplo.com',
+        username: 'drios',
+        temporaryPassword: 'Temporal-2026!',
+      }),
+    );
+    expect(await screen.findByText('Cuenta creada e incorporada al grupo')).toBeInTheDocument();
+  });
+
+  it('un delegado retira integrantes, pero no a quien administra el grupo', async () => {
+    api.get.mockResolvedValue({
+      ...GROUP,
+      administeredByMe: true,
+      capabilities: { canManage: false, canDelegate: false, canAdminister: true, canSetDeny: false },
+    });
+    const OTHER_ADMIN = { ...MEMBER, userId: 22, displayName: 'Diana Luna', email: 'diana@ejemplo.com' };
+    api.members.mockResolvedValue({ items: [MEMBER, OTHER_ADMIN], total: 2 });
+    api.admins.mockResolvedValue({
+      items: [{ ...OTHER_ADMIN, validFrom: '2026-12-02T10:00:00.000Z', validUntil: null }],
+      total: 1,
+    });
+    const { user } = renderAt('/admin/security-groups/7?tab=members');
+    const table = await screen.findByRole('table', { name: 'Integrantes de Finanzas' }, { timeout: 8000 });
+    await user.click(await within(table).findByRole('button', { name: 'Acciones de Diana Luna' }));
+    expect(await screen.findByRole('menuitem', { name: 'Administrar acceso' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Retirar del grupo' })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+
+    await user.click(within(table).getByRole('button', { name: 'Acciones de Carla Benítez' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Retirar del grupo' }));
+    await user.click(await screen.findByRole('button', { name: 'Retirar' }));
+    await waitFor(() => expect(api.removeMember).toHaveBeenCalledWith(7, 21));
   });
 
   it('TI amplía el catálogo del grupo', async () => {
     const { user } = renderAt('/admin/security-groups/7?tab=permissions');
-    expect(await screen.findByText('Consulta', {}, { timeout: 8000 })).toBeInTheDocument();
+    const rolesTab = await screen.findByRole('tab', { name: 'Roles autorizados (1)' }, { timeout: 8000 });
+    // Consulta: casillas sin habilitar hasta entrar en edición.
+    await user.click(rolesTab);
+    expect(screen.getByRole('checkbox', { name: 'Roles › Editor' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: 'Editar catálogo' }));
-    await user.click(await screen.findByRole('checkbox', { name: 'Editor' }));
+    expect(screen.getByText('Modo edición')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Guardar catálogo' })).toBeDisabled();
+    await user.click(screen.getByRole('checkbox', { name: 'Roles › Editor' }));
+    // El borrador sobrevive al cambio de pestaña.
+    await user.click(screen.getByRole('tab', { name: 'Permisos autorizados (1)' }));
+    // En pantallas pequeñas cada módulo es un acordeón.
+    await user.click(screen.getByRole('button', { name: /Pólizas/ }));
+    expect(screen.getByRole('checkbox', { name: 'Pólizas › Consultar pólizas' })).toBeChecked();
+    await user.click(screen.getByRole('tab', { name: 'Roles autorizados (2)' }));
+    expect(screen.getByText('1 cambio sin guardar')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Guardar catálogo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar cambios del catálogo' });
+    expect(within(dialog).getByText('Se autorizan 1 elemento.')).toBeInTheDocument();
+    expect(api.setCatalog).not.toHaveBeenCalled();
+    await user.click(within(dialog).getByRole('button', { name: 'Guardar catálogo' }));
     await waitFor(() => expect(api.setCatalog).toHaveBeenCalledWith(7, { roleIds: [5, 6], permissionIds: [101] }));
+  });
+
+  it('advierte las consecuencias al retirar un permiso del catálogo', async () => {
+    const { user } = renderAt('/admin/security-groups/7?tab=permissions');
+    await user.click(await screen.findByRole('button', { name: 'Editar catálogo' }, { timeout: 8000 }));
+    await user.click(screen.getByRole('button', { name: /Pólizas/ }));
+    await user.click(screen.getByRole('checkbox', { name: 'Pólizas › Consultar pólizas' }));
+    expect(screen.getByRole('tab', { name: 'Permisos autorizados (0)' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Guardar catálogo' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmar cambios del catálogo' });
+    expect(within(dialog).getByText('Se retiran 1 elemento.')).toBeInTheDocument();
+    expect(within(dialog).getByText(/también sale de los roles personalizados/)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    // Cancelar con cambios pide confirmación y restaura lo guardado.
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(await screen.findByRole('button', { name: 'Descartar cambios' }));
+    expect(await screen.findByRole('button', { name: 'Editar catálogo' })).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: 'Pólizas › Consultar pólizas' })).toBeChecked();
+    expect(api.setCatalog).not.toHaveBeenCalled();
   });
 
   it('asigna roles y una excepción a un integrante', async () => {

@@ -4,30 +4,23 @@ import Checkbox from '@mui/material/Checkbox';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import type { PermissionItem } from '../../types';
+import type { SelectableItem } from './types';
 
-interface PermissionRowProps {
-  permission: PermissionItem;
+interface SelectableItemRowProps {
+  item: SelectableItem;
+  /** Prefijo del nombre accesible: «Usuarios › Crear». */
+  context: string;
   checked: boolean;
   disabled: boolean;
-  /** Por qué no se puede cambiar (se muestra en texto, no solo con el candado). */
   lockReason?: string;
   onChange: (checked: boolean) => void;
 }
 
-/** Un permiso: nombre, código técnico, descripción y su casilla. Toda la fila es la etiqueta. */
-export function PermissionRow({ permission, checked, disabled, lockReason, onChange }: PermissionRowProps) {
-  const inputId = `role-permission-${permission.id}`;
+/** Un elemento: nombre, código técnico, descripción y su casilla. Toda la fila es la etiqueta. */
+export function SelectableItemRow({ item, context, checked, disabled, lockReason, onChange }: SelectableItemRowProps) {
+  const inputId = `selectable-item-${item.id}`;
   return (
-    <Box
-      component="li"
-      sx={{
-        listStyle: 'none',
-        borderBottom: 1,
-        borderColor: 'divider',
-        '&:last-of-type': { borderBottom: 0 },
-      }}
-    >
+    <Box component="li" sx={{ listStyle: 'none', borderBottom: 1, borderColor: 'divider', '&:last-of-type': { borderBottom: 0 } }}>
       <Box
         component="label"
         htmlFor={inputId}
@@ -43,10 +36,15 @@ export function PermissionRow({ permission, checked, disabled, lockReason, onCha
           '&:hover': disabled ? undefined : { bgcolor: 'action.hover' },
         })}
       >
+        {item.icon && (
+          <Box aria-hidden sx={{ display: 'flex', color: 'text.secondary', flexShrink: 0 }}>
+            {item.icon}
+          </Box>
+        )}
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Stack direction="row" sx={{ gap: 0.75, alignItems: 'center' }}>
             <Typography variant="body2" sx={{ fontWeight: 500 }}>
-              {permission.name}
+              {item.name}
             </Typography>
             {lockReason && (
               <Tooltip title={lockReason}>
@@ -58,11 +56,11 @@ export function PermissionRow({ permission, checked, disabled, lockReason, onCha
             variant="caption"
             sx={{ color: 'text.secondary', fontFamily: 'monospace', display: 'block', overflowWrap: 'anywhere' }}
           >
-            {permission.code}
+            {item.code}
           </Typography>
-          {permission.description && (
+          {item.description && (
             <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block' }}>
-              {permission.description}
+              {item.description}
             </Typography>
           )}
           {lockReason && (
@@ -77,7 +75,7 @@ export function PermissionRow({ permission, checked, disabled, lockReason, onCha
           checked={checked}
           disabled={disabled}
           onChange={(event) => onChange(event.target.checked)}
-          slotProps={{ input: { 'aria-label': `${permission.moduleName} › ${permission.name}` } }}
+          slotProps={{ input: { 'aria-label': `${context} › ${item.name}` } }}
         />
       </Box>
     </Box>

@@ -10,7 +10,7 @@ import { Link as RouterLink, useParams, useSearchParams } from 'react-router';
 import { fadeIn } from '@shared/theme';
 import { EmptyState, EntityDetailHeader, ErrorState, LoadingState, ModulePageLayout, StatusChip, useNotify } from '@shared/ui';
 import { GroupAdminsPanel } from '../components/GroupAdminsPanel';
-import { GroupCatalogPanel } from '../components/GroupCatalogPanel';
+import { AuthorizedCatalog } from '../components/authorized-catalog/AuthorizedCatalog';
 import { GroupFormDialog } from '../components/GroupFormDialog';
 import { GroupMembersPanel } from '../components/GroupMembersPanel';
 import { GroupSectionCards, SecurityGroupInfo } from '../components/detail/SecurityGroupOverview';
@@ -109,7 +109,7 @@ export default function SecurityGroupDetailPage() {
           {tab === 'overview' && <SecurityGroupInfo group={current} />}
           {tab === 'members' && <GroupMembersPanel group={current} />}
           {tab === 'admins' && <GroupAdminsPanel group={current} />}
-          {tab === 'permissions' && <GroupCatalogPanel group={current} />}
+          {tab === 'permissions' && <AuthorizedCatalog group={current} />}
         </Box>
       </Stack>
 

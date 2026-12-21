@@ -9,8 +9,9 @@
 | Preferencias visuales | `usePersistentState` (nunca datos sensibles) |
 | Transversal de interfaz | Context, solo si hace falta (`NotificationsProvider`) |
 | Tema (modo y paleta) | `ThemePreferencesProvider` en `app/theme` (ver Theme Preferences en frontend.md) |
+| Cliente compartido entre partes del layout (Alexia AI) | Zustand, en memoria (ver [ADR 0005](../adr/0005-client-state-zustand.md)) |
 
-No se usan Redux ni Zustand. No copies datos del servidor a `useState`.
+No se usa Redux. Zustand solo para estado de cliente que no viene del servidor y que comparten partes distintas del layout; nunca se persiste ni copia datos de TanStack Query. No copies datos del servidor a `useState`.
 
 ## Query keys
 

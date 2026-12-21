@@ -105,8 +105,9 @@ export function GroupAdminsPanel({ group }: { group: SecurityGroup }) {
         }
       />
       <Alert severity="info" variant="outlined">
-        Un administrador delegado solo asigna a los integrantes los roles y permisos del catálogo autorizado del grupo. No
-        agrega ni retira integrantes, no niega permisos y no administra cuentas.
+        Un administrador delegado asigna a los integrantes los roles y permisos del catálogo autorizado del grupo, crea
+        cuentas nuevas en el grupo y retira integrantes. No agrega personas que ya existen, no niega permisos y no
+        administra cuentas (estado, contraseña o baja).
       </Alert>
 
       <DataTable<GroupAdmin>

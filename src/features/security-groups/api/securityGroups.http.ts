@@ -91,6 +91,10 @@ export const securityGroupsHttp: SecurityGroupsRepository = {
   },
   addMember: (groupId, userId) => httpClient.put(member(groupId, userId)),
   removeMember: (groupId, userId) => httpClient.delete(member(groupId, userId)),
+  async createMemberAccount(groupId, input) {
+    const result = await httpClient.post<{ userId: number }>(`${group(groupId)}/members/new`, input);
+    return { userId: result.userId };
+  },
   async searchUsers(search, signal) {
     const result = await httpClient.get<UsersDto>(
       '/users',

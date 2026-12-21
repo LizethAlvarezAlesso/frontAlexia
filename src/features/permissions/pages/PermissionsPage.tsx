@@ -1,31 +1,25 @@
-import { useState } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
-import Typography from '@mui/material/Typography';
 import { useSearchParams } from 'react-router';
 import { CanAccess, usePermissions as useSessionPermissions } from '@features/auth';
 import { useDisclosure } from '@shared/hooks';
-import { ConfirmDialog, DemoDataChip, ErrorState, LoadingState, ModulePageLayout, useNotify } from '@shared/ui';
-import { ExceptionDialog } from '../components/ExceptionDialog';
+import { ConfirmDialog, DemoDataChip, ModulePageLayout, useNotify } from '@shared/ui';
+import { UserPermissionsPanel } from '../components/by-user/UserPermissionsPanel';
 import { PermissionFormDialog } from '../components/PermissionFormDialog';
 import { PermissionsTable } from '../components/PermissionsTable';
 import { RolePermissionsManager } from '../components/role-permissions/RolePermissionsManager';
-import { UserAccessPanel } from '../components/UserAccessPanel';
-import { UserPicker } from '../components/UserPicker';
 import { PERMISSION_PERMISSIONS } from '../constants';
 import {
   useCreatePermission,
   useDeletePermission,
   usePermissionCatalog,
   useUpdatePermission,
-  useUserAccess,
-  useUserAccessMutations,
 } from '../hooks/usePermissions';
-import { endOfDayIso, type ExceptionFormValues, type PermissionFormValues } from '../schemas/permission.schema';
-import type { AccessPermission, ExceptionEffect, PermissionItem, UserOption } from '../types';
+import type { PermissionFormValues } from '../schemas/permission.schema';
+import type { PermissionItem } from '../types';
 import { permissionErrorMessage } from '../utils/permissionError.utils';
 
 const TABS = [
@@ -46,18 +40,14 @@ export default function PermissionsPage() {
   const { can } = useSessionPermissions();
   const [params, setParams] = useSearchParams();
   const tab: TabValue = TABS.some((t) => t.value === params.get('tab')) ? (params.get('tab') as TabValue) : 'catalog';
-  const [person, setPerson] = useState<UserOption | null>(null);
 
   const catalog = usePermissionCatalog();
-  const access = useUserAccess(tab === 'users' ? (person?.id ?? null) : null);
 
   const formDialog = useDisclosure<PermissionItem>();
   const deleteDialog = useDisclosure<PermissionItem>();
-  const exceptionDialog = useDisclosure<{ permission: AccessPermission; effect: ExceptionEffect }>();
   const createPermission = useCreatePermission();
   const updatePermission = useUpdatePermission();
   const deletePermission = useDeletePermission();
-  const userMutations = useUserAccessMutations(person?.id ?? null);
 
   const canManage = can(PERMISSION_PERMISSIONS.manage);
   const fail = (cause: unknown) => notify(permissionErrorMessage(cause), 'error');
@@ -85,24 +75,6 @@ export default function PermissionsPage() {
     } else {
       createPermission.mutate({ moduleId: Number(values.moduleId), action: values.action, name: values.name, description }, done);
     }
-  };
-
-  const handleException = (values: ExceptionFormValues) => {
-    const target = exceptionDialog.data;
-    if (!target) return;
-    userMutations.setException.mutate(
-      {
-        permissionId: target.permission.id,
-        input: { effect: values.effect, reason: values.reason.trim(), validUntil: endOfDayIso(values.validUntil) },
-      },
-      {
-        onSuccess: () => {
-          notify('Excepción guardada');
-          exceptionDialog.close();
-        },
-        onError: fail,
-      },
-    );
   };
 
   return (
@@ -150,40 +122,7 @@ export default function PermissionsPage() {
 
           {tab === 'roles' && <RolePermissionsManager />}
 
-          {tab === 'users' && (
-            <>
-              <UserPicker value={person} onChange={setPerson} />
-              <Box sx={{ mt: 3 }}>
-                {!person ? (
-                  <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                    Elige a una persona para ver y cambiar su acceso.
-                  </Typography>
-                ) : access.error ? (
-                  <ErrorState error={access.error} onRetry={() => void access.refetch()} />
-                ) : !access.data ? (
-                  <LoadingState />
-                ) : (
-                  <UserAccessPanel
-                    access={access.data}
-                    canAssignRoles={can(PERMISSION_PERMISSIONS.assignRoles)}
-                    canAssignExceptions={can(PERMISSION_PERMISSIONS.assign)}
-                    savingRoles={userMutations.setRoles.isPending}
-                    removingId={userMutations.removeException.isPending ? userMutations.removeException.variables : undefined}
-                    onSaveRoles={(roleIds) =>
-                      userMutations.setRoles.mutate(roleIds, { onSuccess: () => notify('Roles actualizados'), onError: fail })
-                    }
-                    onEditException={(permission, effect) => exceptionDialog.open({ permission, effect })}
-                    onRemoveException={(permission) =>
-                      userMutations.removeException.mutate(permission.id, {
-                        onSuccess: () => notify('Excepción quitada'),
-                        onError: fail,
-                      })
-                    }
-                  />
-                )}
-              </Box>
-            </>
-          )}
+          {tab === 'users' && <UserPermissionsPanel />}
         </Box>
       </ModulePageLayout>
 
@@ -194,16 +133,6 @@ export default function PermissionsPage() {
         saving={createPermission.isPending || updatePermission.isPending}
         onClose={formDialog.close}
         onSubmit={handleSubmit}
-      />
-
-      <ExceptionDialog
-        open={exceptionDialog.isOpen}
-        permission={exceptionDialog.data?.permission}
-        effect={exceptionDialog.data?.effect ?? 'ALLOW'}
-        personName={access.data?.user.displayName ?? ''}
-        saving={userMutations.setException.isPending}
-        onClose={exceptionDialog.close}
-        onSubmit={handleException}
       />
 
       <ConfirmDialog

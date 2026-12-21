@@ -4,6 +4,7 @@ import Button from '@mui/material/Button';
 import Link from '@mui/material/Link';
 import Paper from '@mui/material/Paper';
 import { Link as RouterLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
+import { AlexiaAssistant } from '@features/ai-assistant';
 import { fadeInUp } from '@shared/theme';
 import { ErrorState, PageSkeleton } from '@shared/ui';
 import { AdminHeader } from './components/AdminHeader';
@@ -145,6 +146,8 @@ export function AdminLayout({ appearance }: AdminLayoutProps) {
         </Box>
       </Box>
 
+      {/* Una sola instancia: la conversación sobrevive al cambiar de módulo. */}
+      <AlexiaAssistant />
       <CommandPalette open={isSearchOpen} onClose={() => setIsSearchOpen(false)} commands={commands} />
       <AppearanceDrawer
         open={arePreferencesOpen}

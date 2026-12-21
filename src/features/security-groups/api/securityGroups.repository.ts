@@ -43,6 +43,15 @@ export interface CatalogInput {
   permissionIds: number[];
 }
 
+/** Cuenta nueva que nace como integrante del grupo (contraseña temporal). */
+export interface NewMemberAccountInput {
+  firstName: string;
+  lastName: string;
+  email: string;
+  username: string;
+  temporaryPassword: string;
+}
+
 export interface CustomRoleInput {
   /** Parte local del código: el backend le antepone el código del grupo. */
   code: string;
@@ -79,6 +88,8 @@ export interface SecurityGroupsRepository {
   members(groupId: number, query: PeopleQuery, signal?: AbortSignal): Promise<Paginated<GroupMember>>;
   addMember(groupId: number, userId: number): Promise<void>;
   removeMember(groupId: number, userId: number): Promise<void>;
+  /** TI o un administrador delegado del grupo. Devuelve el id de la cuenta creada. */
+  createMemberAccount(groupId: number, input: NewMemberAccountInput): Promise<{ userId: number }>;
   /** Directorio global de personas (requiere `users:read`). */
   searchUsers(search: string, signal?: AbortSignal): Promise<UserCandidate[]>;
 

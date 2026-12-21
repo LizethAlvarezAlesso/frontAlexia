@@ -23,14 +23,18 @@ const FEATURE_DEPENDENCIES = {
   roles: ['auth'],
   // Permisos por rol: el ícono de cada módulo (aprobado el 2026-12-17).
   permissions: ['auth', 'modules'],
-  // Grupos de seguridad: permisos y sesión (aprobado el 2026-12-17).
-  'security-groups': ['auth'],
+  // Grupos de seguridad: permisos y sesión (aprobado el 2026-12-17); íconos de módulos en el
+  // Catálogo autorizado (aprobado el 2026-12-17).
+  'security-groups': ['auth', 'modules'],
   // Alta de usuario con roles: lista los roles activos (aprobado el 2026-12-16).
   users: ['auth', 'roles'],
+  // Alexia AI: sesión y permisos (aprobado el 2026-12-18).
+  'ai-assistant': ['auth'],
 };
 
 /** Features que el layout puede mostrar. */
-const LAYOUT_FEATURES = ['auth', 'modules', 'notifications'];
+// Alexia AI se monta una vez en el layout y su botón vive en el Navbar (aprobado el 2026-12-18).
+const LAYOUT_FEATURES = ['ai-assistant', 'auth', 'modules', 'notifications'];
 
 const publicFeature = (feature) => ({
   to: { element: { type: 'features', fileInternalPath: 'index.ts', ...(feature && { captured: { feature } }) } },

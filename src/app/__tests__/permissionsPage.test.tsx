@@ -56,15 +56,50 @@ describe('Permisos', () => {
     const user = renderPermissions('/admin/permissions?tab=users');
     await user.click(await screen.findByRole('combobox', { name: 'Persona' }, { timeout: 8000 }));
     await user.click(await screen.findByRole('option', { name: /Carlos Méndez/ }));
-    const table = await screen.findByRole('table', { name: 'Permisos de Carlos Méndez' });
-    await user.click(within(table).getByRole('button', { name: 'Denegar Usuarios › Consultar' }));
+    // En pantallas pequeñas cada módulo es un acordeón.
+    await user.click(await screen.findByRole('button', { name: /Usuarios\s*\d+\s*\/\s*\d+$/ }));
+    const list = await screen.findByRole('list', { name: 'Permisos de Usuarios' });
+    await user.click(within(list).getByRole('button', { name: 'Denegar Usuarios › Consultar' }));
 
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('textbox', { name: /Motivo/ }), 'Revisión de accesos');
     await user.click(within(dialog).getByRole('button', { name: 'Guardar' }));
 
     expect(await screen.findByText('Excepción guardada')).toBeInTheDocument();
-    expect(await within(table).findByText('Denegado por excepción')).toBeInTheDocument();
+    expect(await within(list).findByText('Denegado por excepción')).toBeInTheDocument();
+    // El filtro de excepciones muestra solo los permisos con excepción.
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: 'Excepciones' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('muestra los roles asignados en forma compacta y los cambia desde el panel lateral', async () => {
+    const user = renderPermissions('/admin/permissions?tab=users');
+    expect(await screen.findByText('Elige a una persona', {}, { timeout: 8000 })).toBeInTheDocument();
+    await user.click(screen.getByRole('combobox', { name: 'Persona' }));
+    await user.click(await screen.findByRole('option', { name: /Lucía Torres/ }));
+    const assigned = await screen.findByRole('region', { name: 'Roles asignados' });
+    expect(within(assigned).getByRole('button', { name: 'Administrar roles' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Resumen de permisos' })).toHaveTextContent('Excepciones');
+
+    await user.click(within(assigned).getByRole('button', { name: 'Administrar roles' }));
+    const drawer = await screen.findByRole('dialog', { name: 'Administrar roles' });
+    const save = within(drawer).getByRole('button', { name: 'Guardar roles' });
+    expect(save).toBeDisabled();
+    const consulta = within(drawer).getByRole('checkbox', { name: 'Consulta' });
+    const wasChecked = (consulta as HTMLInputElement).checked;
+    await user.click(consulta);
+    expect(save).toBeEnabled();
+    // Cancelar descarta el borrador.
+    await user.click(within(drawer).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await user.click(within(assigned).getByRole('button', { name: 'Administrar roles' }));
+    const reopened = await screen.findByRole('dialog', { name: 'Administrar roles' });
+    expect((within(reopened).getByRole('checkbox', { name: 'Consulta' }) as HTMLInputElement).checked).toBe(wasChecked);
+    await user.click(within(reopened).getByRole('checkbox', { name: 'Consulta' }));
+    await user.click(within(reopened).getByRole('button', { name: 'Guardar roles' }));
+    expect(await screen.findByText('Roles actualizados')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
 

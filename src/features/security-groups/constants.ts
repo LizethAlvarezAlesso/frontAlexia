@@ -28,6 +28,13 @@ export const EXCEPTION_REASON_MAX_LENGTH = 300;
 /** Máximo de elementos por página que acepta el backend. */
 export const GROUP_PAGE_SIZE_MAX = 100;
 
+/** Datos de una cuenta nueva (mismos límites que el backend; ver features/users). */
+export const ACCOUNT_NAME_MAX_LENGTH = 100;
+export const ACCOUNT_EMAIL_MAX_LENGTH = 254;
+export const ACCOUNT_USERNAME_PATTERN = /^[a-z0-9._-]{3,64}$/;
+export const TEMPORARY_PASSWORD_MIN_LENGTH = 12;
+export const TEMPORARY_PASSWORD_MAX_LENGTH = 128;
+
 export const GROUP_TABS = [
   { id: 'overview', label: 'Información general' },
   { id: 'members', label: 'Integrantes' },

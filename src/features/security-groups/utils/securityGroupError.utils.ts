@@ -16,6 +16,10 @@ const MESSAGES: Record<string, string> = {
   EXCEPTION_NOT_FOUND: 'La excepción ya no existe.',
   OWN_ACCESS_NOT_EDITABLE: 'No puedes cambiar tu propio acceso: lo debe hacer otra persona administradora.',
   GLOBAL_ADMINISTRATOR_REQUIRED: 'Solo un Administrador TI puede hacer este cambio.',
+  MEMBER_ACCOUNT_NOT_CREATED: 'No se pudo crear la cuenta con esos datos. Pide apoyo a TI.',
+  USER_ALREADY_EXISTS: 'Ya existe una cuenta con ese correo o nombre de usuario.',
+  DELEGATE_CANNOT_REMOVE_SELF: 'No puedes retirarte a ti misma del grupo: pídeselo a TI.',
+  DELEGATE_CANNOT_REMOVE_ADMINISTRATOR: 'Solo TI retira del grupo a otra persona que lo administra.',
   ACCESS_DENIED: 'No tienes permiso para hacer esta operación en este grupo.',
   VALIDATION_FAILED: 'Revisa los datos: hay campos que no son válidos.',
 };

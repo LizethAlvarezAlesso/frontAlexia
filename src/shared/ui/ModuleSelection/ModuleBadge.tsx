@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
+import ViewModuleOutlined from '@mui/icons-material/ViewModuleOutlined';
 import Avatar from '@mui/material/Avatar';
-import { ModuleIconGlyph, type ModuleIcon } from '@features/modules';
 
-/** Ícono del módulo (el mismo del menú), en un distintivo que marca la selección. */
-export function ModuleBadge({ icon, selected = false }: { icon: ModuleIcon | null; selected?: boolean }) {
+/** Ícono del módulo en un distintivo que marca la selección. */
+export function ModuleBadge({ icon, selected = false }: { icon?: ReactNode; selected?: boolean }) {
   return (
     <Avatar
       aria-hidden
@@ -17,7 +18,7 @@ export function ModuleBadge({ icon, selected = false }: { icon: ModuleIcon | nul
         }),
       })}
     >
-      <ModuleIconGlyph icon={icon} fontSize="small" />
+      {icon ?? <ViewModuleOutlined fontSize="small" />}
     </Avatar>
   );
 }

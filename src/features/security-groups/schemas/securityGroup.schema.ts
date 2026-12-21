@@ -1,5 +1,8 @@
 import { z } from 'zod';
 import {
+  ACCOUNT_EMAIL_MAX_LENGTH,
+  ACCOUNT_NAME_MAX_LENGTH,
+  ACCOUNT_USERNAME_PATTERN,
   CUSTOM_ROLE_CODE_MAX_LENGTH,
   EXCEPTION_REASON_MAX_LENGTH,
   EXCEPTION_REASON_MIN_LENGTH,
@@ -7,6 +10,8 @@ import {
   GROUP_CODE_PATTERN,
   GROUP_DESCRIPTION_MAX_LENGTH,
   GROUP_NAME_MAX_LENGTH,
+  TEMPORARY_PASSWORD_MAX_LENGTH,
+  TEMPORARY_PASSWORD_MIN_LENGTH,
 } from '../constants';
 
 /** Reglas de los formularios. Las que protegen son las del backend; estas evitan viajes inútiles. */
@@ -35,6 +40,39 @@ export const groupSchema = z.object({
 });
 export type GroupFormValues = z.infer<typeof groupSchema>;
 export const groupFormDefaults: GroupFormValues = { name: '', code: '', description: '', isActive: true };
+
+const personName = (empty: string) =>
+  z.string().trim().min(1, empty).max(ACCOUNT_NAME_MAX_LENGTH, `Máximo ${ACCOUNT_NAME_MAX_LENGTH} caracteres`);
+
+/** Cuenta nueva del grupo: mismas reglas que el alta de usuarios (las que protegen son del backend). */
+export const memberAccountSchema = z.object({
+  firstName: personName('Escribe el nombre'),
+  lastName: personName('Escribe los apellidos'),
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(ACCOUNT_EMAIL_MAX_LENGTH, `Máximo ${ACCOUNT_EMAIL_MAX_LENGTH} caracteres`)
+    .pipe(z.email('Escribe un correo válido, como nombre@empresa.com')),
+  username: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(ACCOUNT_USERNAME_PATTERN, 'De 3 a 64 caracteres: letras, números, punto, guion o guion bajo'),
+  temporaryPassword: z
+    .string()
+    .min(TEMPORARY_PASSWORD_MIN_LENGTH, `Usa al menos ${TEMPORARY_PASSWORD_MIN_LENGTH} caracteres`)
+    .max(TEMPORARY_PASSWORD_MAX_LENGTH, `Máximo ${TEMPORARY_PASSWORD_MAX_LENGTH} caracteres`)
+    .refine((value) => value.trim() === value, 'Quita los espacios del inicio y del final'),
+});
+export type MemberAccountFormValues = z.infer<typeof memberAccountSchema>;
+export const memberAccountDefaults: MemberAccountFormValues = {
+  firstName: '',
+  lastName: '',
+  email: '',
+  username: '',
+  temporaryPassword: '',
+};
 
 export const customRoleSchema = z.object({
   name,

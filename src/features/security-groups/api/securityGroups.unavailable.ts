@@ -18,6 +18,7 @@ export const securityGroupsUnavailable: SecurityGroupsRepository = {
   members: unavailable,
   addMember: unavailable,
   removeMember: unavailable,
+  createMemberAccount: unavailable,
   searchUsers: unavailable,
   admins: unavailable,
   setAdmin: unavailable,

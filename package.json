@@ -3,7 +3,9 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "sideEffects": ["./src/app/main.tsx"],
+  "sideEffects": [
+    "./src/app/main.tsx"
+  ],
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
@@ -25,7 +27,8 @@
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.93.0",
     "react-router": "^8.5.4",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

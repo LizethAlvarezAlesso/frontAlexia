@@ -7,28 +7,48 @@ import Button from '@mui/material/Button';
 import Paper from '@mui/material/Paper';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import { useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
+import Typography from '@mui/material/Typography';
 import { usePermissions as useSessionPermissions } from '@features/auth';
-import { useNavigation } from '@features/modules';
-import { ConfirmDialog, EmptyState, ErrorState, SearchField, useNotify } from '@shared/ui';
+import { ModuleIconGlyph, useNavigation } from '@features/modules';
+import { useIdSetDraft, useUnsavedChangesGuard } from '@shared/hooks';
+import {
+  ChangeReviewDialog,
+  ConfirmDialog,
+  EmptyState,
+  ErrorState,
+  ModuleSelectionWorkspace,
+  PendingChangesBar,
+  SelectionSummary,
+  useNotify,
+  type SelectionController,
+  type SelectionModule,
+  type SelectionTerminology,
+} from '@shared/ui';
 import { PERMISSION_PERMISSIONS } from '../../constants';
 import { useGrantablePermissions, usePermissionCatalog, useRoleMatrix, useSetRolePermissions } from '../../hooks/usePermissions';
-import { useRolePermissionDraft } from '../../hooks/useRolePermissionDraft';
-import { useUnsavedChangesGuard } from '../../hooks/useUnsavedChangesGuard';
-import type { MatrixRole } from '../../types';
+import type { MatrixRole, PermissionItem } from '../../types';
+import { isEditablePermission } from '../../utils/permission-diff';
 import { groupByModule } from '../../utils/permission.utils';
 import { permissionErrorMessage } from '../../utils/permissionError.utils';
-import { PermissionChangesDialog } from './PermissionChangesDialog';
-import { PermissionDetailPanel } from './PermissionDetailPanel';
-import { PermissionModuleAccordion } from './PermissionModuleAccordion';
-import { moduleMatches, PermissionModuleList } from './PermissionModuleList';
-import { PermissionSaveBar } from './PermissionSaveBar';
-import { PermissionSummary } from './PermissionSummary';
 import { RoleSelector } from './RoleSelector';
 
 /** Sin rol pendiente de confirmar: `undefined`; `null` = quitar la selección. */
 type PendingRole = MatrixRole | null | undefined;
+
+const TERMINOLOGY: SelectionTerminology = {
+  selected: 'Asignados',
+  unselected: 'Sin asignar',
+  selectedAdjective: 'asignados',
+  itemPlural: 'permisos',
+  searchPlaceholder: 'Buscar permiso',
+};
+
+const count = (n: number, verb: string) => `Se ${n === 1 ? verb : `${verb}n`} ${n} ${n === 1 ? 'permiso' : 'permisos'}.`;
+const toEntry = (permission: PermissionItem) => ({
+  id: permission.id,
+  label: `${permission.moduleName} › ${permission.name}`,
+  code: permission.code,
+});
 
 /**
  * Permisos de un rol a la vez: selector de rol, módulos a la izquierda y sus permisos a la derecha
@@ -36,8 +56,6 @@ type PendingRole = MatrixRole | null | undefined;
  * con el conjunto completo, en una sola operación del backend (`PATCH /roles/{id}`).
  */
 export function RolePermissionsManager() {
-  const theme = useTheme();
-  const compact = useMediaQuery(theme.breakpoints.down('md'));
   const notify = useNotify();
   const { can } = useSessionPermissions();
   const canEdit = can(PERMISSION_PERMISSIONS.manageRoles) && can(PERMISSION_PERMISSIONS.readRoles);
@@ -54,8 +72,6 @@ export function RolePermissionsManager() {
   );
 
   const [roleId, setRoleId] = useState<number | null>(null);
-  const [moduleId, setModuleId] = useState<number>();
-  const [moduleSearch, setModuleSearch] = useState('');
   const [pendingRole, setPendingRole] = useState<PendingRole>();
   const [confirming, setConfirming] = useState(false);
 
@@ -67,15 +83,24 @@ export function RolePermissionsManager() {
         : undefined,
     [matrix.data, roleId],
   );
-  const draft = useRolePermissionDraft(role ? roleId : null, role ? server : undefined);
+  const draft = useIdSetDraft(role ? roleId : null, role ? server : undefined);
   const guard = useUnsavedChangesGuard(draft.dirty);
 
   const active = useMemo(() => (catalog.data ?? []).filter((permission) => permission.isActive), [catalog.data]);
-  const modules = useMemo(() => groupByModule(active), [active]);
+  const modules = useMemo(
+    (): SelectionModule[] =>
+      groupByModule(active).map((group) => ({
+        key: group.moduleCode,
+        name: group.moduleName,
+        code: group.moduleCode,
+        icon: <ModuleIconGlyph icon={icons.get(group.moduleCode) ?? null} fontSize="small" />,
+        items: group.items,
+      })),
+    [active, icons],
+  );
   const byId = new Map(active.map((permission) => [permission.id, permission]));
   const grantable = useMemo(() => new Set(grantableQuery.data ?? []), [grantableQuery.data]);
 
-  const currentModule = modules.find((module) => module.moduleId === moduleId) ?? modules[0];
   const assigned = active.filter((permission) => draft.selected.has(permission.id)).length;
   const readOnly = !role || role.isSystem || !canEdit || !grantableQuery.data;
 
@@ -116,14 +141,23 @@ export function RolePermissionsManager() {
     );
   }
 
-  const selection = {
+  const selection: SelectionController = {
     selected: draft.selected,
-    original: draft.original,
-    grantable,
     readOnly,
+    canChange: (id) => isEditablePermission(id, grantable, draft.original, draft.selected),
+    canAdd: (id) => grantable.has(id) || draft.original.has(id),
+    lockReason: () => 'No puedes concederlo: tú no tienes este permiso.',
     onToggle: draft.toggle,
     onSetMany: draft.setMany,
   };
+  const added = draft.diff.added.flatMap((id) => {
+    const permission = byId.get(id);
+    return permission ? [toEntry(permission)] : [];
+  });
+  const removed = draft.diff.removed.flatMap((id) => {
+    const permission = byId.get(id);
+    return permission ? [toEntry(permission)] : [];
+  });
 
   return (
     <Box>
@@ -134,7 +168,9 @@ export function RolePermissionsManager() {
           ) : (
             <RoleSelector roles={matrix.data?.roles ?? []} value={role} onChange={chooseRole} />
           )}
-          {role && server && catalog.data && <PermissionSummary total={active.length} assigned={assigned} />}
+          {role && server && catalog.data && (
+            <SelectionSummary total={active.length} selected={assigned} terminology={TERMINOLOGY} />
+          )}
         </Stack>
       </Paper>
 
@@ -195,50 +231,12 @@ export function RolePermissionsManager() {
 
           {modules.length === 0 ? (
             <EmptyState title="No hay permisos activos" description="El catálogo no tiene permisos activos que asignar." />
-          ) : compact ? (
-            <Stack sx={{ gap: 1 }}>
-              <SearchField value={moduleSearch} onChange={setModuleSearch} placeholder="Buscar módulo" />
-              {modules
-                .filter((module) => moduleMatches(module, moduleSearch))
-                .map((module) => (
-                  <PermissionModuleAccordion
-                    key={module.moduleId}
-                    module={module}
-                    icon={icons.get(module.moduleCode) ?? null}
-                    expanded={module.moduleId === moduleId}
-                    onExpand={(expanded) => setModuleId(expanded ? module.moduleId : undefined)}
-                    {...selection}
-                  />
-                ))}
-            </Stack>
           ) : (
-            <Paper
-              variant="outlined"
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: 'minmax(240px, 300px) minmax(0, 1fr)',
-                height: 'min(68vh, 720px)',
-                minHeight: 420,
-                overflow: 'hidden',
-              }}
-            >
-              <Box sx={{ borderRight: 1, borderColor: 'divider', minHeight: 0 }}>
-                <PermissionModuleList
-                  modules={modules}
-                  selectedId={currentModule?.moduleId}
-                  selected={draft.selected}
-                  icons={icons}
-                  onSelect={setModuleId}
-                />
-              </Box>
-              <Box sx={{ overflowY: 'auto', p: 2, minHeight: 0 }}>
-                {currentModule && <PermissionDetailPanel key={currentModule.moduleId} module={currentModule} {...selection} />}
-              </Box>
-            </Paper>
+            <ModuleSelectionWorkspace modules={modules} selection={selection} terminology={TERMINOLOGY} />
           )}
 
           {!readOnly && (
-            <PermissionSaveBar
+            <PendingChangesBar
               changes={draft.diff.total}
               saving={save.isPending}
               onDiscard={draft.discard}
@@ -248,11 +246,22 @@ export function RolePermissionsManager() {
         </>
       )}
 
-      <PermissionChangesDialog
+      <ChangeReviewDialog
         open={confirming}
-        roleName={role?.name ?? ''}
-        added={draft.diff.added.flatMap((id) => byId.get(id) ?? [])}
-        removed={draft.diff.removed.flatMap((id) => byId.get(id) ?? [])}
+        title="Confirmar cambios de permisos"
+        summary={
+          <>
+            <Typography variant="body2">
+              Rol: <strong>{role?.name ?? ''}</strong>
+            </Typography>
+            {added.length > 0 && <Typography variant="body2">{count(added.length, 'agregará')}</Typography>}
+            {removed.length > 0 && <Typography variant="body2">{count(removed.length, 'retirará')}</Typography>}
+          </>
+        }
+        added={added}
+        removed={removed}
+        notice="Estos cambios afectan el acceso de todas las personas que tienen este rol."
+        confirmLabel="Confirmar cambios"
         saving={save.isPending}
         error={save.error ? permissionErrorMessage(save.error) : undefined}
         onClose={() => {
