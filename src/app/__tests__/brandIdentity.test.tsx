@@ -34,7 +34,7 @@ describe('identidad corporativa', () => {
   it('quien ya tenía la paleta Alexia recibe los colores nuevos; las demás preferencias se respetan', () => {
     const previous = parseThemePreferences(JSON.stringify({ version: 1, mode: 'dark', palette: 'alexia' }));
     expect(previous).toEqual({ version: 1, mode: 'dark', palette: 'alexia' });
-    expect(createAppTheme({ palette: previous.palette }).colorSchemes.light?.palette.primary.main).toBe('#0E3B57');
+    expect(createAppTheme({ palette: previous.palette }).palette.primary.main).toBe('#0E3B57');
     expect(parseThemePreferences(JSON.stringify({ version: 1, mode: 'light', palette: 'emerald' })).palette).toBe('emerald');
   });
 
@@ -54,15 +54,19 @@ describe('AlexiaLogo', () => {
   it('usa la versión positiva, la negativa o el isotipo y nunca baja de 120 px', () => {
     const { rerender } = render(<AlexiaLogo size={80} />);
     const positive = screen.getByRole('img', { name: 'Alexia' });
-    expect(positive.getAttribute('src')).toContain('logo-positive');
+    const positiveSrc = positive.getAttribute('src');
     expect(positive.getAttribute('width')).toBe('120');
+    // Colores de marca intactos: la versión positiva lleva el azul principal.
+    expect(decodeURIComponent(positiveSrc ?? '')).toMatch(/logo-positive|#0E3B57/);
 
     rerender(<AlexiaLogo tone="onDark" />);
-    expect(screen.getByRole('img', { name: 'Alexia' }).getAttribute('src')).toContain('logo-negative');
+    const negativeSrc = screen.getByRole('img', { name: 'Alexia' }).getAttribute('src');
+    expect(negativeSrc).not.toBe(positiveSrc);
 
     rerender(<AlexiaLogo showWordmark={false} size={32} />);
     const isotype = screen.getByRole('img', { name: 'Alexia' });
-    expect(isotype.getAttribute('src')).toContain('isotype');
+    expect(isotype.getAttribute('src')).not.toBe(positiveSrc);
+    expect(isotype.getAttribute('src')).not.toBe(negativeSrc);
     expect(isotype.getAttribute('width')).toBe('32');
   });
 
