@@ -25,6 +25,20 @@ export const resetPasswordSchema = z
   })
   .refine((values) => values.password === values.confirmPassword, PASSWORD_MISMATCH);
 
+/** Cambio de la propia contraseña: la actual, la nueva (distinta) y su confirmación. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Escribe tu contraseña actual'),
+    password: newPasswordSchema,
+    confirmPassword: confirmPasswordSchema,
+  })
+  .refine((values) => values.password === values.confirmPassword, PASSWORD_MISMATCH)
+  .refine((values) => values.password !== values.currentPassword, {
+    message: 'Elige una contraseña distinta de la actual',
+    path: ['password'],
+  });
+
+export type ChangePasswordValues = z.infer<typeof changePasswordSchema>;
 export type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
 export type ResetPasswordValues = z.infer<typeof resetPasswordSchema>;
 export { PASSWORD_MISMATCH };

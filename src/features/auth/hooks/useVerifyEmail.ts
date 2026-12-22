@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { authApi } from '../api/auth.api';
-import { authKeys } from './authKeys';
+import { authQueryKeys } from '../query-keys';
 
 /**
  * Verifica el token del enlace una sola vez. Se usa useQuery (no useEffect + mutate)
@@ -8,7 +8,7 @@ import { authKeys } from './authKeys';
  */
 export function useEmailVerification(token: string | null) {
   return useQuery({
-    queryKey: authKeys.emailVerification(token ?? ''),
+    queryKey: authQueryKeys.emailVerification(token ?? ''),
     queryFn: async () => {
       await authApi.verifyEmail({ token: token ?? '' });
       return true;

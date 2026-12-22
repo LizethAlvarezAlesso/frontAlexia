@@ -1,66 +1,87 @@
-import { useId } from 'react';
 import Box from '@mui/material/Box';
 import type { SxProps, Theme } from '@mui/material/styles';
+import isotypeUrl from './assets/isotype.svg';
+import logoNegativeUrl from './assets/logo-negative.svg';
+import logoPositiveUrl from './assets/logo-positive.svg';
 
-const MARK_SIZES = { sm: 28, md: 36, lg: 44 } as const;
-const WORDMARK_RATIO = 0.6;
-const GAP_RATIO = 0.3;
+/** Proporción del logotipo completo (viewBox 414 × 139). */
+const LOGO_ASPECT = 414 / 139;
+/** Área de protección: la altura de la "l" (96 de 414 unidades de ancho) por cada lado. */
+const CLEAR_SPACE_RATIO = 96 / 414;
+/** Tamaño mínimo digital del logotipo completo, según el manual de marca. */
+export const ALEXIA_LOGO_MIN_WIDTH = 120;
 
-export type AlexiaLogoSize = keyof typeof MARK_SIZES | number;
+const ISOTYPE_SIZES = { sm: 28, md: 36, lg: 44 } as const;
+const LOGO_WIDTHS = { sm: ALEXIA_LOGO_MIN_WIDTH, md: 160, lg: 200 } as const;
+
+export type AlexiaLogoSize = keyof typeof ISOTYPE_SIZES | number;
+
+/** Alto que ocupa el logotipo completo con su área de protección, para reservar el espacio. */
+export function alexiaLogoFootprintHeight(width: number = ALEXIA_LOGO_MIN_WIDTH): number {
+  const safeWidth = Math.max(ALEXIA_LOGO_MIN_WIDTH, width);
+  return Math.round(safeWidth / LOGO_ASPECT) + 2 * Math.round(safeWidth * CLEAR_SPACE_RATIO);
+}
 
 export interface AlexiaLogoProps {
-  /** Fondo sobre el que se muestra el logo. */
+  /** Fondo sobre el que se muestra: versión positiva (claro) o negativa (oscuro). */
   tone?: 'onLight' | 'onDark';
+  /**
+   * Logotipo completo: ancho en px (nunca menos de 120). Isotipo: lado en px.
+   * Con los tamaños con nombre, cada variante usa su propia escala.
+   */
   size?: AlexiaLogoSize;
-  /** Muestra el nombre junto al isotipo. */
+  /** Logotipo completo. Sin él se muestra el isotipo, para espacios donde el completo no cabe. */
   showWordmark?: boolean;
+  /**
+   * Reserva el área de protección alrededor del logotipo completo. Desactívalo solo si el
+   * contenedor ya garantiza ese espacio libre (no se aplica dos veces).
+   */
+  withClearSpace?: boolean;
   sx?: SxProps<Theme>;
 }
 
 /**
- * Logotipo provisional de Alexia: isotipo con una "A" geométrica y un nodo,
- * sobre un degradado violeta. Reemplazar por el logotipo oficial cuando exista.
+ * Logotipo oficial de Alexia. Los colores son los de marca en cualquier paleta y modo: es una
+ * imagen sin filtros, sombras ni recoloreo.
  */
-export function AlexiaLogo({ tone = 'onLight', size = 'md', showWordmark = true, sx }: AlexiaLogoProps) {
-  const markSize = typeof size === 'number' ? size : MARK_SIZES[size];
-  const gradientId = `alexia-mark-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+export function AlexiaLogo({ tone = 'onLight', size = 'md', showWordmark = true, withClearSpace = true, sx }: AlexiaLogoProps) {
+  const sxList = Array.isArray(sx) ? sx : [sx];
+
+  if (!showWordmark) {
+    const side = typeof size === 'number' ? size : ISOTYPE_SIZES[size];
+    return (
+      <Box
+        component="img"
+        src={isotypeUrl}
+        alt="Alexia"
+        width={side}
+        height={side}
+        draggable={false}
+        sx={[{ display: 'block', flexShrink: 0 }, ...sxList]}
+      />
+    );
+  }
+
+  const width = Math.max(ALEXIA_LOGO_MIN_WIDTH, typeof size === 'number' ? size : LOGO_WIDTHS[size]);
+  const height = Math.round(width / LOGO_ASPECT);
+  const clearSpace = Math.round(width * CLEAR_SPACE_RATIO);
 
   return (
     <Box
-      role="img"
-      aria-label="Alexia"
       sx={[
-        { display: 'inline-flex', alignItems: 'center', gap: `${Math.round(markSize * GAP_RATIO)}px` },
-        ...(Array.isArray(sx) ? sx : [sx]),
+        { display: 'inline-flex', flexShrink: 0, p: withClearSpace ? `${clearSpace}px` : 0 },
+        ...sxList,
       ]}
     >
-      <svg width={markSize} height={markSize} viewBox="0 0 40 40" aria-hidden="true" focusable="false">
-        <defs>
-          <linearGradient id={gradientId} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor="#A78BFA" />
-            <stop offset="0.55" stopColor="#6B4EFF" />
-            <stop offset="1" stopColor="#4C1D95" />
-          </linearGradient>
-        </defs>
-        <rect width="40" height="40" rx="11" fill={`url(#${gradientId})`} />
-        <path d="M20 8.5 31 31h-5.1L20 18.7 14.1 31H9L20 8.5Z" fill="#FFFFFF" />
-        <circle cx="20" cy="26.6" r="2.6" fill="#FFFFFF" fillOpacity="0.85" />
-      </svg>
-      {showWordmark && (
-        <Box
-          component="span"
-          aria-hidden="true"
-          sx={{
-            fontSize: `${Math.round(markSize * WORDMARK_RATIO)}px`,
-            fontWeight: 700,
-            letterSpacing: '-0.03em',
-            lineHeight: 1,
-            color: tone === 'onDark' ? 'common.white' : 'text.primary',
-          }}
-        >
-          Alexia
-        </Box>
-      )}
+      <Box
+        component="img"
+        src={tone === 'onDark' ? logoNegativeUrl : logoPositiveUrl}
+        alt="Alexia"
+        width={width}
+        height={height}
+        draggable={false}
+        sx={{ display: 'block', maxWidth: 'none' }}
+      />
     </Box>
   );
 }

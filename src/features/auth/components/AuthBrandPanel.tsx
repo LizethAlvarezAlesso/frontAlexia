@@ -1,9 +1,8 @@
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
-import { AlexiaLogo } from '@shared/ui';
+import { AlexiaLogo, TechBackdrop } from '@shared/ui';
 import { fadeInUp } from '@shared/theme';
 import { BRAND_COPY, type BrandVariant } from '../constants';
-import { AuthTechBackdrop } from './AuthTechBackdrop';
 
 interface AuthBrandPanelProps {
   variant: BrandVariant;
@@ -26,16 +25,18 @@ export function AuthBrandPanel({ variant, compact = false }: AuthBrandPanelProps
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: compact ? 3 : 0,
+        // Separación ≥ área de protección del logotipo (28 px a 120 px de ancho).
+        gap: compact ? 3.5 : 0,
         color: theme.alexia.onDarkText.primary,
-        background: theme.alexia.gradients.brandPanel,
+        background: (theme.vars ?? theme).palette.brandSurface.background,
         px: compact ? 4 : { md: 5, lg: 8 },
         py: compact ? 4 : { md: 5, lg: 6 },
       })}
     >
-      <AuthTechBackdrop simplified={compact} />
+      <TechBackdrop simplified={compact} />
 
-      <AlexiaLogo tone="onDark" size={compact ? 'sm' : 'md'} />
+      {/* El relleno del panel ya es el área de protección: no se aplica dos veces. */}
+      <AlexiaLogo tone="onDark" size={compact ? 'sm' : 'md'} withClearSpace={false} sx={{ alignSelf: 'flex-start' }} />
 
       <Box
         key={variant}

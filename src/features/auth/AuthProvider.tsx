@@ -3,7 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { configureAuthHandlers } from '@shared/api';
 import { authApi } from './api/auth.api';
 import { LOGIN_REASONS } from './constants';
-import { authKeys } from './hooks/authKeys';
+import { authQueryKeys } from './query-keys';
 import { buildLoginUrl, getSafeRedirect } from './utils/redirect.utils';
 
 /**
@@ -18,7 +18,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       configureAuthHandlers({
         refreshSession: () => authApi.refresh(),
         onUnauthorized: () => {
-          const hadSession = queryClient.getQueryData(authKeys.session()) != null;
+          const hadSession = queryClient.getQueryData(authQueryKeys.session()) != null;
           if (!hadSession) return;
           queryClient.clear();
           const currentPath = `${window.location.pathname}${window.location.search}`;

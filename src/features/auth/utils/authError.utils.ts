@@ -34,6 +34,10 @@ const FEEDBACK: Record<AuthErrorKind, Omit<AuthErrorFeedback, 'kind'>> = {
     title: 'Demasiados intentos',
     message: 'Por seguridad, espera unos minutos antes de volver a intentarlo.',
   },
+  'account-inactive': {
+    title: 'Tu cuenta no está activa',
+    message: 'Pide a la persona que administra la plataforma que revise tu acceso.',
+  },
   'token-expired': {
     title: 'El enlace expiró',
     message: 'Por seguridad, los enlaces son válidos por tiempo limitado. Solicita uno nuevo para continuar.',
@@ -55,7 +59,14 @@ const FEEDBACK: Record<AuthErrorKind, Omit<AuthErrorFeedback, 'kind'>> = {
 function classify(error: unknown, flow: AuthFlow): AuthErrorKind {
   if (!(error instanceof ApiError)) return 'unexpected';
   if (error.isNetworkError) return 'network';
-  if (error.status === HTTP_STATUS.tooManyRequests || error.code === 'RATE_LIMITED') return 'rate-limited';
+  if (
+    error.status === HTTP_STATUS.tooManyRequests ||
+    error.code === 'RATE_LIMITED' ||
+    error.code === 'ACCOUNT_LOCKED'
+  ) {
+    return 'rate-limited';
+  }
+  if (flow === 'login' && error.code === 'ACCOUNT_NOT_ACTIVE') return 'account-inactive';
   if (error.status >= HTTP_STATUS.serverError) return 'server';
 
   if (flow === 'login' && (error.status === HTTP_STATUS.unauthorized || error.code === 'INVALID_CREDENTIALS')) {

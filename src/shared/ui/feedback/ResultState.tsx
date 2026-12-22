@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react';
+import type { Theme } from '@mui/material/styles';
 import Box from '@mui/material/Box';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
@@ -19,9 +20,10 @@ export interface ResultStateProps {
   headingComponent?: 'h1' | 'h2';
 }
 
-const TONE: Record<ResultStatus, { bg: string; fg: string }> = {
+const TONE: Record<ResultStatus, { bg: string | ((theme: Theme) => string); fg: string }> = {
   success: { bg: 'rgba(34, 197, 94, 0.12)', fg: 'statusText.success' },
-  info: { bg: 'rgba(107, 78, 255, 0.12)', fg: 'primary.main' },
+  // Sigue la paleta del tema.
+  info: { bg: (theme) => theme.alpha((theme.vars ?? theme).palette.primary.main, 0.12), fg: 'primary.main' },
   warning: { bg: 'rgba(245, 158, 11, 0.14)', fg: 'statusText.warning' },
   error: { bg: 'rgba(239, 68, 68, 0.12)', fg: 'statusText.error' },
 };

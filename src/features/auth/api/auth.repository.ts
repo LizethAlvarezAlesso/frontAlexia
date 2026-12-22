@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordRequest,
   ForgotPasswordRequest,
   LoginRequest,
   LoginResponse,
@@ -23,6 +24,8 @@ export interface AuthRepository {
   me(): Promise<User | null>;
   /** Renueva la sesión. Devuelve true si se renovó. */
   refresh(): Promise<boolean>;
+  /** Cambia la contraseña de quien tiene la sesión; cierra sus otras sesiones. */
+  changePassword(request: ChangePasswordRequest): Promise<void>;
   forgotPassword(request: ForgotPasswordRequest): Promise<void>;
   resetPassword(request: ResetPasswordRequest): Promise<void>;
   verifyEmail(request: VerifyEmailRequest): Promise<void>;

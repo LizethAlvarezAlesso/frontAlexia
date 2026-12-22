@@ -1,5 +1,7 @@
 import './augmentation';
 
+export type { BrandSurfaceTokens, SidebarTokens } from './augmentation';
+
 export {
   alexiaTokens,
   brandColors,

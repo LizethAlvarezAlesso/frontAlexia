@@ -1,11 +1,9 @@
 import { useEffect } from 'react';
 import { Navigate, useNavigate, useSearchParams } from 'react-router';
-import { isAuthMock } from '../api/auth.api';
 import { AuthFeedback, AuthNotice } from '../components/AuthFeedback';
 import { AuthFooter } from '../components/AuthFooter';
 import { AuthFormHeader } from '../components/AuthFormHeader';
 import { AuthSocialButtons } from '../components/AuthSocialButtons';
-import { DemoModeNotice } from '../components/DemoModeNotice';
 import { LoginForm } from '../components/LoginForm';
 import { AUTH_ROUTES, AUTH_SEARCH_PARAMS, SUCCESS_FEEDBACK_MS } from '../constants';
 import { useLogin } from '../hooks/useLogin';
@@ -51,7 +49,6 @@ export function LoginPage() {
         disabled={login.isPending || login.isSuccess}
       />
       <AuthFooter prompt="¿Aún no tienes una cuenta?" linkLabel="Regístrate" to={AUTH_ROUTES.register} />
-      {/* {isAuthMock && <DemoModeNotice flow="login" />} */}
     </>
   );
 }

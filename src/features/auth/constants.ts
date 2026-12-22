@@ -1,3 +1,11 @@
+import type { Role } from './types';
+
+export const ROLE_LABELS: Record<Role, string> = {
+  admin: 'Administrador TI',
+  editor: 'Editor',
+  viewer: 'Consulta',
+};
+
 export const AUTH_BASE_PATH = '/auth';
 
 export const AUTH_ROUTES = {
@@ -6,6 +14,7 @@ export const AUTH_ROUTES = {
   forgotPassword: `${AUTH_BASE_PATH}/forgot-password`,
   resetPassword: `${AUTH_BASE_PATH}/reset-password`,
   verifyEmail: `${AUTH_BASE_PATH}/verify-email`,
+  changePassword: `${AUTH_BASE_PATH}/change-password`,
 } as const;
 
 export const DEFAULT_AUTHENTICATED_ROUTE = '/dashboard';
