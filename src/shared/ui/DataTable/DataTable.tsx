@@ -1,5 +1,9 @@
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Collapse from '@mui/material/Collapse';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import LinearProgress from '@mui/material/LinearProgress';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -8,22 +12,29 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import { HEADER_BACKGROUND } from './components/dataTable.styles';
+import { SideDrawer } from '../SideDrawer/SideDrawer';
+import { ClearFiltersButton } from './components/ClearFiltersButton';
+import { DataTableAddButton } from './components/DataTableAddButton';
+import { getContainerStyles, getHeaderStyles, getScrollShadowStyles } from './components/dataTable.styles';
 import { DataTableBody } from './components/DataTableBody';
 import { DataTableColumnMenu } from './components/DataTableColumnMenu';
+import { DataTableDensityMenu } from './components/DataTableDensityMenu';
 import { DataTableEmptyState } from './components/DataTableEmptyState';
 import { DataTableErrorState } from './components/DataTableErrorState';
+import { DataTableExportButton } from './components/DataTableExportButton';
 import { DataTableFilterChips } from './components/DataTableFilterChips';
-import { DataTableFilters } from './components/DataTableFilters';
+import { DataTableFilterFields } from './components/DataTableFilterPanel';
 import { DataTableHeader } from './components/DataTableHeader';
 import { DataTablePagination } from './components/DataTablePagination';
+import { DataTableSearch } from './components/DataTableSearch';
 import { DataTableSkeleton } from './components/DataTableSkeleton';
-import { DataTableToolbar } from './components/DataTableToolbar';
+import { DataTableToolbar, type ToolbarFilterButton } from './components/DataTableToolbar';
 import { useDataTable } from './hooks/useDataTable';
 import { usePinnedOffsets } from './hooks/usePinnedOffsets';
+import { useScrollShadows } from './hooks/useScrollShadows';
 import { useStableCallback } from './hooks/useStableCallback';
 import type { ColumnPin } from './hooks/useTableColumns';
-import type { DataTableProps, SelectionContext } from './types/dataTable.types';
+import type { ColumnDef, DataTableProps, FilterPlacement, SelectionContext } from './types/dataTable.types';
 
 /**
  * Tabla genérica de la app: columnas declarativas, filtros por columna, orden, paginación y
@@ -45,11 +56,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
     errorMessage,
     onRetry,
     emptyMessage,
+    emptyDescription,
+    emptyAction,
     noResultsMessage,
     ariaLabel,
     title,
+    description,
     toolbarActions,
-    density = 'normal',
+    filterPlacement = 'header',
+    headerMode = 'default',
+    onAdd,
+    addLabel = 'Agregar',
+    addActions,
+    enableDensitySelector = false,
+    onExport,
+    exportFormats,
+    searchPlaceholder,
+    searchDebounceMs,
     stickyHeader = false,
     maxHeight = stickyHeader ? '70vh' : undefined,
     sx,
@@ -64,11 +87,20 @@ export function DataTable<T>(props: DataTableProps<T>) {
   } = props;
 
   const table = useDataTable(props);
-  const { enableExpandableRows, enableSelection, filtering, hasData, pageRows, selection, totalRows } = table;
-  const { filters, clearFilters } = filtering;
+  const { enableExpandableRows, enableSelection, filtering, hasData, pageRows, selection, totalRows, density } = table;
+  const { filters } = filtering;
+  const { clearAll } = table;
   const { visibleColumns, isColumnVisible, setColumnVisible } = table.columns;
 
+  const theme = useTheme();
+  // Debajo de `md` (móvil y tableta vertical) los filtros rápidos y avanzados van a un cajón.
+  const isNarrow = useMediaQuery(theme.breakpoints.down('md'));
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
   const tableRef = useRef<HTMLTableElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  useScrollShadows(scrollRef);
+  const addButtonActions = addActions ?? (onAdd ? [{ label: addLabel, onClick: onAdd }] : []);
   const handleRowClick = useStableCallback((row: T) => onRowClick?.(row));
 
   const hasLeftPin = visibleColumns.some(({ pin }) => pin?.side === 'left');
@@ -91,7 +123,59 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const controlColumnCount = Number(enableExpandableRows) + Number(enableSelection);
   const columnCount = visibleColumns.length + controlColumnCount;
   const activeFilters = enableFilters ? filters : [];
-  const hasFilterControls = enableFilters && visibleColumns.some(({ def }) => def.filter);
+  const activeSearch = table.search.trim();
+  const activeFilterCount = activeFilters.length + (activeSearch !== '' ? 1 : 0);
+
+  const placementOf = (column: ColumnDef<T>): FilterPlacement => column.filterPlacement ?? filterPlacement;
+  const isHeaderFilter = (column: ColumnDef<T>) => placementOf(column) === 'header';
+  const isSmartHeader = headerMode === 'smart' && !renderHeader;
+  // Una sola fila de encabezado: en modo `smart` los filtros de encabezado viven en el título;
+  // en `default` pasan al panel de filtros (que se muestra u oculta desde la toolbar).
+  const headerFilterColumns = enableFilters ? visibleColumns.filter(({ def }) => def.filter && isHeaderFilter(def)) : [];
+  const smartHeaderCount = isSmartHeader ? headerFilterColumns.length : 0;
+  // Fuera del encabezado, un filtro sigue disponible aunque su columna esté oculta.
+  const toolbarFilterColumns = enableFilters ? columns.filter((c) => c.filter && placementOf(c) === 'toolbar') : [];
+  const panelFilterColumns = enableFilters
+    ? [
+        ...(isSmartHeader ? [] : headerFilterColumns.map(({ def }) => def)),
+        ...columns.filter((c) => c.filter && placementOf(c) === 'panel'),
+      ]
+    : [];
+  const drawerFilterColumns = isNarrow ? [...toolbarFilterColumns, ...panelFilterColumns] : [];
+  const hasPanel = !isNarrow && panelFilterColumns.length > 0;
+
+  const renderFilterFields = (fieldColumns: ColumnDef<T>[], layout: 'inline' | 'grid') => (
+    <DataTableFilterFields
+      columns={fieldColumns}
+      filters={filters}
+      getControlKey={filtering.getControlKey}
+      onFilterChange={filtering.setFilterValue}
+      layout={layout}
+    />
+  );
+
+  const countIn = (fieldColumns: ColumnDef<T>[]) =>
+    activeFilters.filter(({ columnId }) => fieldColumns.some(({ id }) => id === columnId)).length;
+
+  const getFilterButton = (): ToolbarFilterButton | undefined => {
+    if (drawerFilterColumns.length > 0) {
+      return {
+        kind: 'drawer',
+        expanded: drawerOpen,
+        onClick: () => setDrawerOpen(true),
+        count: countIn(drawerFilterColumns),
+      };
+    }
+    if (hasPanel) {
+      return {
+        kind: 'toggle',
+        expanded: table.filtersVisible,
+        onClick: table.toggleFilters,
+        count: countIn(panelFilterColumns),
+      };
+    }
+    return undefined;
+  };
 
   const selectionContext: SelectionContext<T> = {
     selectedRows: selection.selectedRows,
@@ -103,7 +187,20 @@ export function DataTable<T>(props: DataTableProps<T>) {
 
   const showToolbar =
     props.enableToolbar ??
-    Boolean(title || toolbarActions || hasFilterControls || enableColumnVisibility || enableSelection);
+    Boolean(
+      title ||
+        description ||
+        toolbarActions ||
+        addButtonActions.length > 0 ||
+        smartHeaderCount > 0 ||
+        toolbarFilterColumns.length > 0 ||
+        panelFilterColumns.length > 0 ||
+        table.enableSearch ||
+        enableDensitySelector ||
+        onExport ||
+        enableColumnVisibility ||
+        enableSelection,
+    );
 
   const renderToolbarSection = () => {
     if (renderToolbar) {
@@ -111,33 +208,66 @@ export function DataTable<T>(props: DataTableProps<T>) {
         ...selectionContext,
         totalRows,
         filters: activeFilters,
-        clearFilters,
+        clearFilters: clearAll,
         filtersVisible: table.filtersVisible,
         toggleFilters: table.toggleFilters,
+        search: table.search,
+        setSearch: table.setSearch,
+        density,
+        setDensity: table.setDensity,
       });
     }
     if (!showToolbar) return null;
     return (
       <DataTableToolbar
+        addButton={addButtonActions.length > 0 && <DataTableAddButton actions={addButtonActions} label={addLabel} />}
         title={title}
-        totalRows={loading && !hasData ? null : totalRows}
+        description={description}
+        // Con paginación, el total ya está en el pie: la toolbar no lo repite.
+        totalRows={enablePagination || (loading && !hasData) ? null : totalRows}
         selectedCount={enableSelection ? selection.selectedRowIds.length : 0}
         bulkActions={renderBulkActions?.(selectionContext)}
         actions={toolbarActions}
+        search={
+          table.enableSearch && (
+            <DataTableSearch
+              value={table.search}
+              onCommit={table.setSearch}
+              placeholder={searchPlaceholder}
+              debounceMs={searchDebounceMs}
+            />
+          )
+        }
+        quickFilters={!isNarrow && toolbarFilterColumns.length > 0 && renderFilterFields(toolbarFilterColumns, 'inline')}
+        filterButton={getFilterButton()}
+        clearFiltersButton={
+          (smartHeaderCount > 0 || hasPanel || toolbarFilterColumns.length > 0 || drawerFilterColumns.length > 0) && (
+            // Cuenta columnas filtradas; no toca búsqueda, orden ni columnas.
+            <ClearFiltersButton count={activeFilters.length} onClear={filtering.clearFilters} />
+          )
+        }
+        densityMenu={enableDensitySelector && !enableColumnVisibility && <DataTableDensityMenu density={density} onChange={table.setDensity} />}
         columnMenu={
           enableColumnVisibility && (
             <DataTableColumnMenu
               columns={columns}
               isColumnVisible={isColumnVisible}
               onColumnVisibleChange={setColumnVisible}
+              onReset={table.columns.resetColumnVisibility}
+              isCustomized={table.columns.isCustomized}
+              density={enableDensitySelector ? density : undefined}
+              onDensityChange={enableDensitySelector ? table.setDensity : undefined}
             />
           )
         }
-        hasFilters={hasFilterControls}
-        activeFilterCount={activeFilters.length}
-        filtersVisible={table.filtersVisible}
-        onToggleFilters={table.toggleFilters}
-        onClearFilters={clearFilters}
+        exportButton={
+          onExport && (
+            <DataTableExportButton
+              formats={exportFormats}
+              onExport={(format) => onExport(table.getExportContext(format))}
+            />
+          )
+        }
       />
     );
   };
@@ -160,20 +290,12 @@ export function DataTable<T>(props: DataTableProps<T>) {
         isPagePartiallySelected={table.isPagePartiallySelected}
         hasSelectableRows={table.hasSelectableRows}
         onTogglePage={table.togglePageSelection}
+        headerMode={isSmartHeader ? 'smart' : 'default'}
+        filters={filters}
+        isHeaderFilter={(column) => enableFilters && isHeaderFilter(column)}
+        getControlKey={filtering.getControlKey}
+        onFilterChange={filtering.setFilterValue}
       />
-      {hasFilterControls && (
-        <DataTableFilters
-          columns={visibleColumns}
-          controlPins={controlPins}
-          density={density}
-          enableExpandableRows={enableExpandableRows}
-          enableSelection={enableSelection}
-          filters={filters}
-          visible={table.filtersVisible}
-          getControlKey={filtering.getControlKey}
-          onFilterChange={filtering.setFilterValue}
-        />
-      )}
     </>
   );
 
@@ -187,12 +309,18 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const renderEmptyContent = () => {
     // En cliente sabemos si hay registros ocultos por los filtros; en servidor, se asume.
     const context = {
-      hasActiveFilters: activeFilters.length > 0 && (filterMode === 'server' || hasData),
-      clearFilters,
+      hasActiveFilters: activeFilterCount > 0 && (filterMode === 'server' || hasData),
+      clearFilters: clearAll,
     };
     return (
       renderEmptyState?.(context) ?? (
-        <DataTableEmptyState {...context} emptyMessage={emptyMessage} noResultsMessage={noResultsMessage} />
+        <DataTableEmptyState
+          {...context}
+          emptyMessage={emptyMessage}
+          emptyDescription={emptyDescription}
+          emptyAction={emptyAction}
+          noResultsMessage={noResultsMessage}
+        />
       )
     );
   };
@@ -225,6 +353,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
         rows={pageRows}
         getRowId={table.getRowId}
         getRowLabel={props.getRowLabel}
+        getRowState={props.getRowState}
         columns={visibleColumns}
         controlPins={controlPins}
         density={density}
@@ -258,17 +387,38 @@ export function DataTable<T>(props: DataTableProps<T>) {
   const isBusy = loading || refreshing;
 
   return (
-    <Paper sx={[{ overflow: 'hidden' }, ...(Array.isArray(sx) ? sx : [sx])]}>
+    // `minWidth: 0`: dentro de un flex o grid, el scroll horizontal queda en la tabla, no en la página.
+    <Paper elevation={0} sx={[getContainerStyles, ...(Array.isArray(sx) ? sx : [sx])]}>
       {/* Alto reservado: la barra aparece sin empujar la tabla. */}
       <Box sx={{ height: 4 }}>{isBusy && <LinearProgress aria-label="Cargando información" />}</Box>
 
       {renderToolbarSection()}
+      {hasPanel && (
+        <Collapse in={table.filtersVisible} unmountOnExit={false}>
+          <Box
+            role="group"
+            aria-label="Filtros avanzados"
+            sx={{ px: 2, pb: 2, pt: 0.5, borderBottom: 1, borderColor: 'divider' }}
+          >
+            {renderFilterFields(panelFilterColumns, 'grid')}
+          </Box>
+        </Collapse>
+      )}
       {showFilterChips && (
-        <DataTableFilterChips columns={columns} filters={activeFilters} onClearFilter={filtering.clearFilter} />
+        <Box sx={{ pt: hasPanel && table.filtersVisible ? 1.5 : 0 }}>
+          <DataTableFilterChips
+            columns={columns}
+            filters={activeFilters}
+            onClearFilter={filtering.clearFilter}
+            search={table.enableSearch ? table.search : ''}
+            onClearSearch={() => table.setSearch('')}
+            onClearAll={clearAll}
+          />
+        </Box>
       )}
       {Boolean(error) && hasData && <Box sx={{ px: 2, pb: 1.5 }}>{renderErrorContent()}</Box>}
 
-      <TableContainer sx={{ maxHeight }}>
+      <TableContainer ref={scrollRef} sx={[{ maxHeight }, getScrollShadowStyles]}>
         <Table
           ref={tableRef}
           size="small"
@@ -281,13 +431,7 @@ export function DataTable<T>(props: DataTableProps<T>) {
           }}
         >
           <TableHead
-            sx={{
-              bgcolor: HEADER_BACKGROUND,
-              // La línea inferior va solo al final del encabezado, no entre títulos y filtros.
-              ...(hasFilterControls &&
-                table.filtersVisible && { '& > tr:not(:last-of-type) > .MuiTableCell-root': { borderBottom: 0 } }),
-              ...(stickyHeader && { position: 'sticky', top: 0, zIndex: 2 }),
-            }}
+            sx={[getHeaderStyles, stickyHeader && { position: 'sticky', top: 0, zIndex: 2 }]}
           >
             {renderHeader
               ? renderHeader({
@@ -310,6 +454,23 @@ export function DataTable<T>(props: DataTableProps<T>) {
             rowsPerPageOptions={props.rowsPerPageOptions}
           />
         ))}
+      {drawerFilterColumns.length > 0 && (
+        <SideDrawer
+          open={drawerOpen}
+          title="Filtros"
+          onClose={() => setDrawerOpen(false)}
+          actions={
+            <>
+              <Button variant="text" onClick={clearAll} disabled={activeFilterCount === 0}>
+                Limpiar todos
+              </Button>
+              <Button onClick={() => setDrawerOpen(false)}>Ver resultados</Button>
+            </>
+          }
+        >
+          {renderFilterFields(drawerFilterColumns, 'grid')}
+        </SideDrawer>
+      )}
     </Paper>
   );
 }

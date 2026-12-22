@@ -1,7 +1,7 @@
 import type { DataTableProps, RowId } from '../types/dataTable.types';
 import { DataTableRow, type DataTableRowOptions } from './DataTableRow';
 
-interface DataTableBodyProps<T> extends DataTableRowOptions<T>, Pick<DataTableProps<T>, 'getRowLabel' | 'isRowExpandable'> {
+interface DataTableBodyProps<T> extends DataTableRowOptions<T>, Pick<DataTableProps<T>, 'getRowLabel' | 'isRowExpandable' | 'getRowState'> {
   rows: T[];
   getRowId: (row: T) => RowId;
   selectedIds: ReadonlySet<RowId>;
@@ -20,10 +20,12 @@ export function DataTableBody<T>({
   isDisabled,
   isSelectable,
   isRowExpandable,
+  getRowState,
   ...rowOptions
 }: DataTableBodyProps<T>) {
   return rows.map((row, rowIndex) => {
     const rowId = getRowId(row);
+    const state = getRowState?.(row, rowId);
     return (
       <DataTableRow
         key={rowId}
@@ -37,6 +39,12 @@ export function DataTableBody<T>({
         disabled={isDisabled(row)}
         expanded={expandedIds.has(rowId)}
         expandable={rowOptions.enableExpandableRows && (isRowExpandable?.(row) ?? true)}
+        hasState={state !== undefined}
+        statePending={state?.pending ?? false}
+        stateProgress={state?.progress}
+        stateLabel={state?.label}
+        stateTone={state?.tone}
+        stateDisabled={state?.disabled ?? false}
       />
     );
   });

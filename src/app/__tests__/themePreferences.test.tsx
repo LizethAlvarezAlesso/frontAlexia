@@ -105,7 +105,7 @@ function renderApp(path = '/admin/users') {
 describe('Personalizar apariencia', () => {
   it('aplica y guarda modo y paleta al instante, sin perder el estado de la pantalla', async () => {
     const { user } = renderApp();
-    const search = await screen.findByPlaceholderText('Buscar por nombre o correo', {}, { timeout: 8000 });
+    const search = await screen.findByPlaceholderText('Usuario', {}, { timeout: 8000 });
     await user.type(search, 'ana');
 
     await user.click(screen.getByRole('button', { name: 'Personalizar apariencia' }));
@@ -124,7 +124,7 @@ describe('Personalizar apariencia', () => {
     // Cerrar no revierte, y la búsqueda escrita sigue ahí.
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Personalizar apariencia' })).not.toBeInTheDocument());
-    expect(screen.getByPlaceholderText('Buscar por nombre o correo')).toHaveValue('ana');
+    expect(screen.getByPlaceholderText('Usuario')).toHaveValue('ana');
     expect(document.documentElement).toHaveClass('dark');
   });
 
@@ -147,7 +147,7 @@ describe('Personalizar apariencia', () => {
   it('se conservan al navegar entre módulos', async () => {
     localStorage.setItem(KEY, JSON.stringify({ version: 1, mode: 'dark', palette: 'slate' }));
     const { router } = renderApp();
-    await screen.findByPlaceholderText('Buscar por nombre o correo', {}, { timeout: 8000 });
+    await screen.findByPlaceholderText('Usuario', {}, { timeout: 8000 });
     await router.navigate('/admin/roles');
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/roles'));
     expect(document.documentElement).toHaveClass('dark');

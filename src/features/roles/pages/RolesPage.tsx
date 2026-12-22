@@ -1,9 +1,14 @@
 import { useState } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import Button from '@mui/material/Button';
-import { CanAccess, usePermissions } from '@features/auth';
-import { useDebounce, useDisclosure } from '@shared/hooks';
-import { ConfirmDialog, DemoDataChip, ModulePageLayout, SearchField, useNotify, type TableFilter } from '@shared/ui';
+import { usePermissions } from '@features/auth';
+import { useDisclosure } from '@shared/hooks';
+import {
+  ConfirmDialog,
+  DemoDataChip,
+  extractSearchFilter,
+  ModulePageLayout,
+  useNotify,
+  type TableFilter,
+} from '@shared/ui';
 import type { RoleChanges, RoleInput } from '../api/roles.repository';
 import { RoleFormDialog } from '../components/RoleFormDialog';
 import { RolesTable } from '../components/RolesTable';
@@ -39,15 +44,16 @@ export default function RolesPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [filters, setFilters] = useState<TableFilter[]>([]);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search);
+  // El filtro de la columna Rol busca por nombre o código (`search` del API); el control ya
+  // aplica su propio debounce. Los demás filtros viajan como tales.
+  const { search, filters: apiFilters } = extractSearchFilter(filters, 'name');
 
   const { data, isLoading, isFetching, error, refetch } = useRoles({
     page,
     pageSize,
-    filters,
+    filters: apiFilters,
     sorting: [],
-    search: debouncedSearch,
+    search,
   });
   const formDialog = useDisclosure<Role>();
   const deleteDialog = useDisclosure<Role>();
@@ -89,26 +95,7 @@ export default function RolesPage() {
       <ModulePageLayout
         title="Roles"
         description="Agrupa permisos con un nombre para asignarlos a las personas."
-        actions={
-          <>
-            <DemoDataChip />
-            <CanAccess permission={ROLE_PERMISSIONS.manage}>
-              <Button startIcon={<AddIcon />} onClick={() => formDialog.open()}>
-                Nuevo rol
-              </Button>
-            </CanAccess>
-          </>
-        }
-        filters={
-          <SearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(0);
-            }}
-            placeholder="Buscar por nombre o código"
-          />
-        }
+        actions={<DemoDataChip />}
       >
         <RolesTable
           roles={data?.items}
@@ -119,7 +106,7 @@ export default function RolesPage() {
           loading={isLoading}
           refreshing={isFetching}
           error={error}
-          isSearching={debouncedSearch.trim() !== ''}
+          isSearching={search.trim() !== ''}
           onRetry={() => void refetch()}
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
@@ -129,6 +116,8 @@ export default function RolesPage() {
           }}
           onEdit={canManage ? formDialog.open : undefined}
           onDelete={canManage ? deleteDialog.open : undefined}
+          // Ocultar el botón no es seguridad: el backend vuelve a autorizar el alta.
+          onAdd={canManage ? () => formDialog.open() : undefined}
         />
       </ModulePageLayout>
 

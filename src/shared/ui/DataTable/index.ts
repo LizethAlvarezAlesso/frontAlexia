@@ -1,5 +1,7 @@
 export { DataTable } from './DataTable';
 export { applyRowChange } from './utils/row.utils';
+export { extractSearchFilter } from './utils/filter.utils';
+export { PREFERENCES_KEY_PREFIX as DATA_TABLE_PREFERENCES_KEY_PREFIX } from './hooks/useTablePreferences';
 export type {
   CellContext,
   ColumnDef,
@@ -7,16 +9,23 @@ export type {
   ColumnVisibility,
   CustomFilterRenderContext,
   DataTableDensity,
+  DataTableAddAction,
+  DataTableExportContext,
+  DataTableExportFormat,
+  DataTablePreferences,
+  DataTableRowState,
   DataTableMode,
   DataTableProps,
   DataTableRef,
   EmptyStateContext,
   ErrorStateContext,
   FilterOperator,
+  FilterPlacement,
   FilterOption,
   FilterType,
   FilterValue,
   HeaderContext,
+  HeaderMode,
   HeaderRenderContext,
   PaginationContext,
   RangeValue,

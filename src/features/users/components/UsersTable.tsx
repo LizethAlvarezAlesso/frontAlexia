@@ -1,16 +1,16 @@
-import Avatar from '@mui/material/Avatar';
+import type { ReactNode } from 'react';
 import Box from '@mui/material/Box';
-import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
-import { formatRelativeTime, getInitials } from '@shared/lib';
+import { formatRelativeTime } from '@shared/lib';
 import {
   DataTable,
+  EntityIdentity,
   ErrorState,
-  RowActionsMenu,
-  type RowAction,
   StatusChip,
+  TagList,
   type ColumnDef,
   type DataTableProps,
+  type DataTableRowState,
+  type RowAction,
   type TableFilter,
   type TableSort,
 } from '@shared/ui';
@@ -28,34 +28,31 @@ const columns: ColumnDef<OrganizationUser>[] = [
     accessorKey: 'name',
     header: 'Usuario',
     sortable: true,
+    hideable: false,
+    // El backend busca por nombre o correo: este filtro viaja como `search`.
+    filter: { type: 'text' },
+    renderCell: ({ row, density }) => (
+      <EntityIdentity
+        title={row.name}
+        // En pantallas angostas la columna Correo se oculta: el correo vuelve bajo el nombre.
+        subtitle={row.email}
+        hideSubtitleFrom="md"
+        size={density === 'compact' ? 'small' : 'medium'}
+        hideAvatarOnMobile
+      />
+    ),
+  },
+  {
+    id: 'email',
+    accessorKey: 'email',
+    header: 'Correo',
+    hideBelow: 'md',
+    truncate: true,
+    maxWidth: 280,
     renderCell: ({ row }) => (
-      <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, py: 0.5 }}>
-        <Avatar aria-hidden sx={(theme) => ({
-            display: { xs: 'none', sm: 'flex' },
-            width: 32,
-            height: 32,
-            fontSize: '0.8125rem',
-            color: 'primary.main',
-            bgcolor: theme.alpha((theme.vars ?? theme).palette.primary.main, 0.1),
-          })}
-        >
-          {getInitials(row.name)}
-        </Avatar>
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-            {row.name}
-          </Typography>
-          <Typography
-            variant="caption"
-            component="div"
-            noWrap
-            // En móvil el correo se recorta al ancho del nombre en vez de ensanchar la columna.
-            sx={{ color: 'text.secondary', width: { xs: 0, sm: 'auto' }, minWidth: '100%' }}
-          >
-            {row.email}
-          </Typography>
-        </Box>
-      </Stack>
+      <Box component="span" sx={{ color: 'text.secondary' }}>
+        {row.email}
+      </Box>
     ),
   },
   {
@@ -64,13 +61,14 @@ const columns: ColumnDef<OrganizationUser>[] = [
     header: 'Roles',
     hideBelow: 'md',
     formatValue: ({ row }) => (row.roles.length > 0 ? row.roles.join(', ') : 'Sin rol'),
+    renderCell: ({ row }) => <TagList items={row.roles} emptyLabel="Sin rol" />,
   },
   {
     id: 'status',
     accessorKey: 'status',
     header: 'Estado',
     filter: { type: 'select', options: statusOptions },
-    renderCell: ({ row }) => <StatusChip {...USER_STATUSES[row.status]} />,
+    renderCell: ({ row }) => <StatusChip {...USER_STATUSES[row.status]} variant="soft" />,
   },
   {
     id: 'lastAccessAt',
@@ -83,7 +81,10 @@ const columns: ColumnDef<OrganizationUser>[] = [
 ];
 
 type ControlledTableProps = Required<
-  Pick<DataTableProps<OrganizationUser>, 'onPageChange' | 'onPageSizeChange' | 'onFiltersChange' | 'onSortingChange'>
+  Pick<
+    DataTableProps<OrganizationUser>,
+    'onPageChange' | 'onPageSizeChange' | 'onFiltersChange' | 'onSortingChange'
+  >
 >;
 
 interface UsersTableProps extends ControlledTableProps {
@@ -96,18 +97,39 @@ interface UsersTableProps extends ControlledTableProps {
   loading: boolean;
   refreshing: boolean;
   error: Error | null;
-  /** Hay una búsqueda activa fuera de la tabla. */
-  isSearching: boolean;
   onRetry: () => void;
   /** Acciones de la fila según los permisos de quien consulta (las decide la página). */
   getRowActions: (user: OrganizationUser) => RowAction[];
+  /** Proceso en curso sobre un usuario (cambio de estado, cierre de sesiones…). */
+  getRowState?: (user: OrganizationUser) => DataTableRowState | undefined;
+  /** Acción del estado vacío; la página decide si el permiso la permite. */
+  emptyAction?: ReactNode;
+  /** Descarga en Excel con los filtros y el orden actuales. Sin él no aparece el botón. */
+  onExportExcel?: () => void;
+  /** Alta de usuario; la página lo pasa solo si el permiso lo permite. */
+  onAdd?: () => void;
 }
 
+const EXCEL_FORMAT = [{ id: 'xlsx', label: 'Excel' }] as const;
+
 /** Presentación: recibe datos y callbacks, no sabe de la API. */
-export function UsersTable({ users, total, isSearching, getRowActions, ...table }: UsersTableProps) {
+export function UsersTable({
+  users,
+  total,
+  getRowActions,
+  getRowState,
+  emptyAction,
+  onExportExcel,
+  onAdd,
+  ...table
+}: UsersTableProps) {
+  const isSearching = table.filters.some(({ columnId }) => columnId === 'name');
+
   return (
     <DataTable<OrganizationUser>
       {...table}
+      tableId="users.list"
+      persistPreferences
       ariaLabel="Usuarios de la organización"
       columns={columns}
       data={users}
@@ -115,14 +137,21 @@ export function UsersTable({ users, total, isSearching, getRowActions, ...table 
       paginationMode="server"
       filterMode="server"
       sortingMode="server"
-      showFilterChips
+      headerMode="smart"
+      onAdd={onAdd}
+      addLabel="Nuevo usuario"
+      enableDensitySelector
+      enableColumnVisibility
+      onExport={onExportExcel && (() => onExportExcel())}
+      exportFormats={EXCEL_FORMAT}
       getRowLabel={(user) => user.name}
-      emptyMessage={isSearching ? 'Ningún usuario coincide con la búsqueda' : 'Aún no hay usuarios'}
+      getRowState={getRowState}
+      emptyMessage="Aún no hay usuarios"
+      emptyAction={emptyAction}
+      noResultsMessage={isSearching ? 'Ningún usuario coincide con la búsqueda' : undefined}
       renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
-      rowActionsHeader="Acciones"
-      rowActions={({ row }) => (
-        <RowActionsMenu label={row.name} actions={getRowActions(row)} />
-      )}
+      rowActionsHeader="Opciones"
+      getRowActions={({ row }) => getRowActions(row)}
     />
   );
 }

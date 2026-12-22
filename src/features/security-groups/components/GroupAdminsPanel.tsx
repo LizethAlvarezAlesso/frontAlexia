@@ -3,14 +3,12 @@ import EventOutlined from '@mui/icons-material/EventOutlined';
 import ManageAccountsOutlined from '@mui/icons-material/ManageAccountsOutlined';
 import RemoveModeratorOutlined from '@mui/icons-material/RemoveModeratorOutlined';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { formatDate } from '@shared/lib';
 import {
   ConfirmDialog,
   DataTable,
   ErrorState,
-  RowActionsMenu,
   StatusChip,
   useNotify,
   type ColumnDef,
@@ -38,7 +36,10 @@ const columns: ColumnDef<GroupAdmin>[] = [
     header: 'Cuenta',
     hideBelow: 'sm',
     renderCell: ({ row }) => (
-      <StatusChip {...(ACCOUNT_STATUSES[row.status] ?? { label: row.status, tone: 'neutral' as const })} />
+      <StatusChip
+        {...(ACCOUNT_STATUSES[row.status] ?? { label: row.status, tone: 'neutral' as const })}
+        variant="soft"
+      />
     ),
   },
   {
@@ -96,13 +97,6 @@ export function GroupAdminsPanel({ group }: { group: SecurityGroup }) {
         description="Integrantes que administran el acceso de los demás dentro de este grupo."
         count={admins.data?.total ?? group.adminCount}
         countLabel={(total) => `${total} administradores delegados`}
-        action={
-          canDelegate && (
-            <Button startIcon={<ManageAccountsOutlined />} onClick={() => setDialog({})} disabled={!group.isActive}>
-              Delegar administración
-            </Button>
-          )
-        }
       />
       <Alert severity="info" variant="outlined">
         Un administrador delegado asigna a los integrantes los roles y permisos del catálogo autorizado del grupo, crea
@@ -118,6 +112,18 @@ export function GroupAdminsPanel({ group }: { group: SecurityGroup }) {
         getRowId={(admin) => admin.userId}
         getRowLabel={(admin) => admin.displayName}
         paginationMode="server"
+        headerMode="smart"
+        {...(canDelegate && {
+          addActions: [
+            {
+              label: 'Delegar administración',
+              icon: <ManageAccountsOutlined fontSize="small" />,
+              disabled: !group.isActive,
+              disabledReason: 'El grupo está inactivo: actívalo para delegar su administración',
+              onClick: () => setDialog({}),
+            },
+          ],
+        })}
         page={page}
         pageSize={pageSize}
         onPageChange={setPage}
@@ -130,25 +136,20 @@ export function GroupAdminsPanel({ group }: { group: SecurityGroup }) {
         onRetry={() => void admins.refetch()}
         emptyMessage="El grupo aún no tiene administradores delegados"
         {...(canDelegate && {
-          rowActionsHeader: 'Acciones',
-          rowActions: ({ row }) => (
-            <RowActionsMenu
-              label={row.displayName}
-              actions={[
-                {
-                  label: 'Cambiar vigencia',
-                  icon: <EventOutlined fontSize="small" />,
-                  onClick: () => setDialog({ admin: row }),
-                },
-                {
-                  label: 'Revocar nombramiento',
-                  icon: <RemoveModeratorOutlined fontSize="small" />,
-                  destructive: true,
-                  onClick: () => setRevoking(row),
-                },
-              ]}
-            />
-          ),
+          rowActionsHeader: 'Opciones',
+          getRowActions: ({ row }) => [
+            {
+              label: 'Cambiar vigencia',
+              icon: <EventOutlined fontSize="small" />,
+              onClick: () => setDialog({ admin: row }),
+            },
+            {
+              label: 'Revocar nombramiento',
+              icon: <RemoveModeratorOutlined fontSize="small" />,
+              variant: 'destructive' as const,
+              onClick: () => setRevoking(row),
+            },
+          ],
         })}
       />
 

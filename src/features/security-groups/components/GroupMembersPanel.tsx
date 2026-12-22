@@ -3,23 +3,21 @@ import KeyOutlined from '@mui/icons-material/KeyOutlined';
 import PersonAddAlt1Outlined from '@mui/icons-material/PersonAddAlt1Outlined';
 import PersonAddOutlined from '@mui/icons-material/PersonAddOutlined';
 import PersonRemoveOutlined from '@mui/icons-material/PersonRemoveOutlined';
-import Box from '@mui/material/Box';
 import Alert from '@mui/material/Alert';
-import Button from '@mui/material/Button';
 import Stack from '@mui/material/Stack';
 import { useAuth } from '@features/auth';
-import { useDebounce } from '@shared/hooks';
 import { formatDate } from '@shared/lib';
 import {
   ConfirmDialog,
   DataTable,
   ErrorState,
-  RowActionsMenu,
-  SearchField,
+  extractSearchFilter,
   StatusChip,
   useNotify,
   type ColumnDef,
+  type DataTableAddAction,
   type RowAction,
+  type TableFilter,
 } from '@shared/ui';
 import { ACCOUNT_STATUSES, GROUP_PAGE_SIZE_MAX } from '../constants';
 import { useAddMember, useCreateMemberAccount, useRemoveMember } from '../hooks/useSecurityGroupMutations';
@@ -37,6 +35,8 @@ const columns: ColumnDef<GroupMember>[] = [
     id: 'displayName',
     accessorKey: 'displayName',
     header: 'Usuario',
+    // El backend busca por nombre o correo: el panel envía este filtro como `search`.
+    filter: { type: 'text' },
     renderCell: ({ row }) => <PersonCell name={row.displayName} email={row.email} />,
   },
   {
@@ -44,7 +44,10 @@ const columns: ColumnDef<GroupMember>[] = [
     accessorKey: 'status',
     header: 'Cuenta',
     renderCell: ({ row }) => (
-      <StatusChip {...(ACCOUNT_STATUSES[row.status] ?? { label: row.status, tone: 'neutral' as const })} />
+      <StatusChip
+        {...(ACCOUNT_STATUSES[row.status] ?? { label: row.status, tone: 'neutral' as const })}
+        variant="soft"
+      />
     ),
   },
   {
@@ -71,8 +74,8 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
   const notify = useNotify();
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search);
+  const [filters, setFilters] = useState<TableFilter[]>([]);
+  const { search } = extractSearchFilter(filters, 'displayName');
   const [adding, setAdding] = useState(false);
   const [creating, setCreating] = useState(false);
   const [removing, setRemoving] = useState<GroupMember>();
@@ -96,14 +99,14 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
           {
             label: 'Retirar del grupo',
             icon: <PersonRemoveOutlined fontSize="small" />,
-            destructive: true,
+            variant: 'destructive' as const,
             onClick: () => setRemoving(member),
           },
         ]
       : []),
   ];
 
-  const members = useGroupMembers(group.id, { page, pageSize, search: debouncedSearch });
+  const members = useGroupMembers(group.id, { page, pageSize, search });
   const addMember = useAddMember(group.id);
   const removeMember = useRemoveMember(group.id);
   const createAccount = useCreateMemberAccount(group.id);
@@ -112,6 +115,32 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
     createAccount.reset();
     setCreating(false);
   };
+
+  const inactiveReason = group.isActive ? undefined : 'El grupo está inactivo: actívalo para agregar integrantes';
+  const addActions: DataTableAddAction[] = canAdminister
+    ? [
+        ...(canManage
+          ? [
+              {
+                id: 'add',
+                label: 'Agregar integrante',
+                icon: <PersonAddOutlined fontSize="small" />,
+                disabled: !group.isActive,
+                disabledReason: inactiveReason,
+                onClick: () => setAdding(true),
+              },
+            ]
+          : []),
+        {
+          id: 'create',
+          label: 'Nueva persona',
+          icon: <PersonAddAlt1Outlined fontSize="small" />,
+          disabled: !group.isActive,
+          disabledReason: inactiveReason,
+          onClick: () => setCreating(true),
+        },
+      ]
+    : [];
 
   const closeAdd = () => {
     addMember.reset();
@@ -125,39 +154,10 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
         description="Personas del grupo. Retirar a alguien del grupo no elimina su cuenta del sistema."
         count={members.data?.total ?? group.memberCount}
         countLabel={(total) => `${total} integrantes`}
-        action={
-          canAdminister && (
-            <Stack direction={{ xs: 'column', sm: 'row' }} sx={{ gap: 1 }}>
-              {canManage && (
-                <Button
-                  variant="outlined"
-                  startIcon={<PersonAddOutlined />}
-                  onClick={() => setAdding(true)}
-                  disabled={!group.isActive}
-                >
-                  Agregar integrante
-                </Button>
-              )}
-              <Button startIcon={<PersonAddAlt1Outlined />} onClick={() => setCreating(true)} disabled={!group.isActive}>
-                Nueva persona
-              </Button>
-            </Stack>
-          )
-        }
       />
       {canAdminister && !group.isActive && (
         <Alert severity="info">El grupo está inactivo: actívalo para agregar integrantes.</Alert>
       )}
-      <Box sx={{ maxWidth: { sm: 420 } }}>
-        <SearchField
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(0);
-          }}
-          placeholder="Buscar por nombre o correo"
-        />
-      </Box>
 
       <DataTable<GroupMember>
         ariaLabel={`Integrantes de ${group.name}`}
@@ -167,6 +167,15 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
         getRowId={(member) => member.userId}
         getRowLabel={(member) => member.displayName}
         paginationMode="server"
+        filterMode="server"
+        headerMode="smart"
+        filters={filters}
+        onFiltersChange={(next) => {
+          setFilters(next);
+          setPage(0);
+        }}
+        addActions={addActions}
+        addLabel="Agregar integrante"
         page={page}
         pageSize={pageSize}
         onPageChange={setPage}
@@ -177,10 +186,10 @@ export function GroupMembersPanel({ group }: { group: SecurityGroup }) {
         error={members.error}
         renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
         onRetry={() => void members.refetch()}
-        emptyMessage={debouncedSearch.trim() ? 'Ningún integrante coincide con la búsqueda' : 'El grupo aún no tiene integrantes'}
+        emptyMessage={search.trim() ? 'Ningún integrante coincide con la búsqueda' : 'El grupo aún no tiene integrantes'}
         {...((canManage || canAdminister) && {
-          rowActionsHeader: 'Acciones',
-          rowActions: ({ row }) => <RowActionsMenu label={row.displayName} actions={actionsFor(row)} />,
+          rowActionsHeader: 'Opciones',
+          getRowActions: ({ row }) => actionsFor(row),
         })}
       />
 

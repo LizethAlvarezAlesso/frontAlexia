@@ -1,10 +1,8 @@
-import AddIcon from '@mui/icons-material/Add';
 import Box from '@mui/material/Box';
-import Button from '@mui/material/Button';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import { useSearchParams } from 'react-router';
-import { CanAccess, usePermissions as useSessionPermissions } from '@features/auth';
+import { usePermissions as useSessionPermissions } from '@features/auth';
 import { useDisclosure } from '@shared/hooks';
 import { ConfirmDialog, DemoDataChip, ModulePageLayout, useNotify } from '@shared/ui';
 import { UserPermissionsPanel } from '../components/by-user/UserPermissionsPanel';
@@ -82,18 +80,7 @@ export default function PermissionsPage() {
       <ModulePageLayout
         title="Permisos"
         description="Acciones por módulo, qué roles las tienen y excepciones por persona."
-        actions={
-          <>
-            <DemoDataChip />
-            {tab === 'catalog' && (
-              <CanAccess permission={PERMISSION_PERMISSIONS.manage}>
-                <Button startIcon={<AddIcon />} onClick={() => formDialog.open()}>
-                  Nuevo permiso
-                </Button>
-              </CanAccess>
-            )}
-          </>
-        }
+        actions={<DemoDataChip />}
       >
         <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 2 }}>
           <Tabs
@@ -117,6 +104,8 @@ export default function PermissionsPage() {
               onRetry={() => void catalog.refetch()}
               onEdit={canManage ? formDialog.open : undefined}
               onDelete={canManage ? deleteDialog.open : undefined}
+              // Ocultar el botón no es seguridad: el backend vuelve a autorizar el alta.
+              onAdd={canManage ? () => formDialog.open() : undefined}
             />
           )}
 

@@ -45,7 +45,7 @@ export function UserContextCard({ value, onChange, user }: UserContextCardProps)
                 {user.email}
               </Typography>
             </Box>
-            <StatusChip label={status?.label ?? user.status} tone={status?.tone ?? 'neutral'} />
+            <StatusChip label={status?.label ?? user.status} tone={status?.tone ?? 'neutral'} variant="soft" />
           </Stack>
         )}
       </Stack>

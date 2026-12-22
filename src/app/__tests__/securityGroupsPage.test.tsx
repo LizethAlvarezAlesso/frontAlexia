@@ -132,7 +132,7 @@ describe('Grupos de seguridad', () => {
     expect(await screen.findByRole('table', { name: 'Grupos de seguridad' }, { timeout: 8000 })).toBeInTheDocument();
     expect(await screen.findByText('Finanzas')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Nuevo grupo' }));
+    await user.click(screen.getByRole('button', { name: 'Nuevo grupo de seguridad' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByLabelText(/^Nombre/), 'Ventas');
     await user.click(within(dialog).getByRole('button', { name: 'Crear grupo' }));
@@ -147,7 +147,9 @@ describe('Grupos de seguridad', () => {
     const table = await screen.findByRole('table', { name: 'Integrantes de Finanzas' }, { timeout: 8000 });
     expect(await within(table).findByText('Carla Benítez')).toBeInTheDocument();
 
+    // TI tiene dos formas de sumar personas: el «+» abre un menú.
     await user.click(screen.getByRole('button', { name: 'Agregar integrante' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Agregar integrante' }));
     const dialog = await screen.findByRole('dialog', { name: 'Agregar integrante' });
     await user.type(within(dialog).getByRole('textbox'), 'Diego');
     await user.click(await within(dialog).findByRole('button', { name: /Diego Cárdenas/ }));
@@ -322,6 +324,7 @@ describe('Grupos de seguridad', () => {
     ]);
     const { user } = renderAt('/admin/security-groups/7?tab=members');
     await user.click(await screen.findByRole('button', { name: 'Agregar integrante' }, { timeout: 8000 }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Agregar integrante' }));
     const drawer = await screen.findByRole('dialog', { name: 'Agregar integrante' });
     await user.type(within(drawer).getByRole('textbox'), 'a');
     expect(await within(drawer).findByRole('button', { name: 'Carla Benítez, ya es integrante' })).toHaveAttribute(

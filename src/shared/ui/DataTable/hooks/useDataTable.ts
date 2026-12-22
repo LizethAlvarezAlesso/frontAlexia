@@ -1,14 +1,22 @@
 import { useEffect, useImperativeHandle, useMemo, useRef } from 'react';
-import type { DataTableProps, RowId, TableFilter } from '../types/dataTable.types';
+import type {
+  DataTableDensity,
+  DataTableExportContext,
+  DataTableProps,
+  RowId,
+  TableFilter,
+} from '../types/dataTable.types';
 import { filterRows } from '../utils/filter.utils';
 import { getLastPage, paginateRows } from '../utils/pagination.utils';
 import { defaultGetRowId } from '../utils/row.utils';
+import { searchRows } from '../utils/search.utils';
 import { sortRows } from '../utils/sorting.utils';
 import { useControllableState } from './useControllableState';
 import { useStableCallback } from './useStableCallback';
-import { useTableColumns } from './useTableColumns';
+import { ROW_ACTIONS_COLUMN_ID, useTableColumns } from './useTableColumns';
 import { useTableData } from './useTableData';
 import { useTableFilters } from './useTableFilters';
+import { useTablePreferences } from './useTablePreferences';
 import { usePageClamp, useTablePagination } from './useTablePagination';
 import { useTableSelection } from './useTableSelection';
 import { useTableSorting } from './useTableSorting';
@@ -16,8 +24,13 @@ import { useTableSorting } from './useTableSorting';
 const NO_ROW_IDS: RowId[] = [];
 
 /** Si los filtros controlados cambian desde fuera, vuelve a la primera página. */
-function useFirstPageOnFilterChange(filters: TableFilter[], enabled: boolean, goToFirstPage: () => void) {
-  const key = JSON.stringify(filters);
+function useFirstPageOnFilterChange(
+  filters: TableFilter[],
+  search: string,
+  enabled: boolean,
+  goToFirstPage: () => void,
+) {
+  const key = JSON.stringify([filters, search]);
   const previousKey = useRef(key);
 
   useEffect(() => {
@@ -53,7 +66,11 @@ export function useDataTable<T>(props: DataTableProps<T>) {
     isRowSelectable,
     onFiltersChange,
     onSortingChange,
+    onSearchChange,
+    onDensityChange,
+    searchMode = filterMode,
   } = props;
+  const enableSearch = props.enableSearch ?? (props.search !== undefined || onSearchChange !== undefined);
 
   const { rows, getRows, applyChange } = useTableData({ ...props, getRowId });
   const pagination = useTablePagination(props);
@@ -98,6 +115,29 @@ export function useDataTable<T>(props: DataTableProps<T>) {
   });
   const { filters } = filtering;
 
+  const searchState = useControllableState<string>({
+    value: props.search,
+    defaultValue: props.defaultSearch ?? '',
+    onChange: (next) => {
+      onSearchChange?.(next);
+      goToFirstPage();
+      dropSelection();
+    },
+  });
+  const search = enableSearch ? searchState.value : '';
+  const setSearch = searchState.set;
+
+  const preferences = useTablePreferences(props);
+  const { saveDensity } = preferences;
+  const densityState = useControllableState<DataTableDensity>({
+    value: props.density,
+    defaultValue: preferences.storedDensity ?? props.defaultDensity ?? 'normal',
+    onChange: (next) => {
+      saveDensity(next);
+      onDensityChange?.(next);
+    },
+  });
+
   const sort = useTableSorting({
     ...props,
     onSortingChange: (next) => {
@@ -109,18 +149,24 @@ export function useDataTable<T>(props: DataTableProps<T>) {
   const { sorting } = sort;
 
   // Con la página controlada, el padre decide (p. ej. al restaurar página y filtros desde la URL).
-  useFirstPageOnFilterChange(filters, props.page === undefined, goToFirstPage);
+  useFirstPageOnFilterChange(filters, search, props.page === undefined, goToFirstPage);
 
   const columnModel = useTableColumns({
     ...props,
     controlColumnCount: Number(enableExpandableRows) + Number(enableSelection),
+    storedVisibility: preferences.storedColumnVisibility,
+    onPersistVisibility: preferences.saveColumnVisibility,
   });
 
   /* ---------------------------- Filas visibles --------------------------- */
 
+  const searchedRows = useMemo(
+    () => (searchMode === 'client' && search.trim() !== '' ? searchRows(rows, search, columns) : rows),
+    [searchMode, search, rows, columns],
+  );
   const filteredRows = useMemo(
-    () => (enableFilters && filterMode === 'client' ? filterRows(rows, filters, columns) : rows),
-    [enableFilters, filterMode, rows, filters, columns],
+    () => (enableFilters && filterMode === 'client' ? filterRows(searchedRows, filters, columns) : searchedRows),
+    [enableFilters, filterMode, searchedRows, filters, columns],
   );
   const sortedRows = useMemo(
     () => (enableSorting && sortingMode === 'client' ? sortRows(filteredRows, sorting, columns) : filteredRows),
@@ -188,8 +234,23 @@ export function useDataTable<T>(props: DataTableProps<T>) {
     renameExpanded(id, getRowId(row));
   });
 
+  /** Quita filtros y búsqueda (estado sin resultados, chips, toolbar). */
+  const clearAll = useStableCallback(() => {
+    filtering.clearFilters();
+    if (searchState.get() !== '') setSearch('');
+  });
+
+  const getExportContext = (format: string | undefined): DataTableExportContext<T> => ({
+    format,
+    scope: isServerPaginated ? 'page' : 'all',
+    rows: isServerPaginated ? pageRows : sortedRows,
+    columns: columnModel.visibleColumns.map(({ def }) => def).filter(({ id }) => id !== ROW_ACTIONS_COLUMN_ID),
+    query: { page, pageSize: pagination.pageSize, filters, sorting, search },
+  });
+
   const resetTable = useStableCallback(() => {
     filtering.resetFilters();
+    setSearch(searchState.initialValue);
     sort.resetSorting();
     pagination.resetPagination();
     selection.resetSelection();
@@ -198,7 +259,7 @@ export function useDataTable<T>(props: DataTableProps<T>) {
   });
 
   const { getSelectedRows } = selection;
-  const { clearFilter, clearFilters } = filtering;
+  const { clearFilter } = filtering;
   const { resetSorting } = sort;
 
   useImperativeHandle(
@@ -212,7 +273,7 @@ export function useDataTable<T>(props: DataTableProps<T>) {
       insertRowTable: (row) => {
         applyChange({ type: 'insert', row });
       },
-      clearFilters,
+      clearFilters: clearAll,
       clearFilter,
       resetPagination,
       resetSorting,
@@ -223,7 +284,7 @@ export function useDataTable<T>(props: DataTableProps<T>) {
       applyChange,
       replaceRow,
       removeRow,
-      clearFilters,
+      clearAll,
       clearFilter,
       resetPagination,
       resetSorting,
@@ -243,6 +304,13 @@ export function useDataTable<T>(props: DataTableProps<T>) {
     totalRows,
     columns: columnModel,
     filtering,
+    clearAll,
+    enableSearch,
+    search,
+    setSearch,
+    density: densityState.value,
+    setDensity: densityState.set,
+    getExportContext,
     filtersVisible: filtersVisibility.value,
     toggleFilters: () => filtersVisibility.set(!filtersVisibility.value),
     sorting,

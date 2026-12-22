@@ -1,6 +1,7 @@
 import type { ReactNode, Ref } from 'react';
 import type { SxProps, Theme } from '@mui/material/styles';
 import type { TableRowProps } from '@mui/material/TableRow';
+import type { RowAction } from '../../RowActionsMenu/RowActionsMenu';
 
 /* ------------------------------------------------------------------ */
 /* Básicos                                                             */
@@ -9,7 +10,20 @@ import type { TableRowProps } from '@mui/material/TableRow';
 export type RowId = string | number;
 /** `client`: la tabla procesa todos los registros. `server`: solo notifica los cambios. */
 export type DataTableMode = 'client' | 'server';
+/** `compact` ≈ 44 px por fila, `normal` (estándar) ≈ 52 px y `comfortable` ≈ 64 px. */
 export type DataTableDensity = 'compact' | 'normal' | 'comfortable';
+/**
+ * Dónde vive el control de filtro de una columna. Cada filtro aparece en un solo lugar.
+ * `header`: fila bajo los títulos. `toolbar`: filtro rápido junto al buscador.
+ * `panel`: panel de filtros avanzados (cajón lateral en pantallas angostas).
+ */
+export type FilterPlacement = 'header' | 'toolbar' | 'panel';
+/**
+ * Siempre hay una sola fila de encabezado. `smart`: el título de cada columna con filtro de encabezado
+ * es el propio filtro (el nombre funciona como placeholder). `default`: títulos con orden; esos
+ * filtros pasan al panel de filtros.
+ */
+export type HeaderMode = 'default' | 'smart';
 export type SelectionMode = 'single' | 'multiple';
 export type SortDirection = 'asc' | 'desc';
 
@@ -187,6 +201,10 @@ export interface CellContext<T> {
   value: unknown;
   /** Valor como texto, después de `formatValue`. */
   formattedValue: string;
+  /** Densidad actual, para adaptar el contenido (p. ej. avatares más pequeños en `compact`). */
+  density: DataTableDensity;
+  /** Proceso en curso de la fila, si `getRowState` lo informa. */
+  rowState?: DataTableRowState;
 }
 
 export interface HeaderContext<T> {
@@ -218,6 +236,13 @@ interface ColumnDefBase<T> {
   /** Comparador ascendente; la tabla lo invierte para el orden descendente. */
   sortComparator?: (a: T, b: T) => number;
   filter?: false | ColumnFilterConfig<T>;
+  /** Sobrescribe `filterPlacement` de la tabla para esta columna. */
+  filterPlacement?: FilterPlacement;
+  /**
+   * Participa en el buscador integrado (modo cliente) con su texto formateado.
+   * Por defecto, `true` si la columna tiene accessor.
+   */
+  searchable?: boolean;
   formatValue?: (context: { value: unknown; row: T }) => string;
   renderCell?: (context: CellContext<T>) => ReactNode;
   /** Reemplaza el contenido del título; el control de orden se conserva. */
@@ -275,6 +300,60 @@ export interface RowContext<T> {
   row: T;
   rowId: RowId;
   rowIndex: number;
+  /** Proceso en curso de la fila, si `getRowState` lo informa. */
+  rowState?: DataTableRowState;
+}
+
+/**
+ * Estado transitorio de una fila (guardar, sincronizar, recalcular…). Lo calcula el consumidor
+ * desde cualquier fuente (estado local, React Query, Zustand); la tabla solo lo muestra.
+ */
+export interface DataTableRowState {
+  /** Hay un proceso en curso: barra de progreso en la fila y `aria-busy`. */
+  pending?: boolean;
+  /** 0–100. Sin valor, la barra es indeterminada. */
+  progress?: number;
+  /** Qué está ocurriendo ("Sincronizando…"). Nombre accesible de la barra. */
+  label?: string;
+  /** Color de la barra. Por defecto, `primary`. */
+  tone?: 'primary' | 'success' | 'warning' | 'error';
+  /** Bloquea selección, clic y menú de acciones de esa fila mientras dure. */
+  disabled?: boolean;
+}
+
+/** Preferencias visuales que la tabla puede guardar en el navegador. Nunca datos ni filtros. */
+export interface DataTablePreferences {
+  density?: DataTableDensity;
+  columnVisibility?: ColumnVisibility;
+}
+
+export interface DataTableAddAction {
+  id?: string;
+  label: string;
+  icon?: ReactNode;
+  onClick: () => void;
+  disabled?: boolean;
+  /** Por qué no se puede usar ahora; se muestra en el tooltip o en el menú. */
+  disabledReason?: string;
+}
+
+export interface DataTableExportFormat {
+  id: string;
+  label: string;
+}
+
+export interface DataTableExportContext<T> {
+  /** `id` del formato elegido; `undefined` si no se definieron formatos. */
+  format: string | undefined;
+  /**
+   * `all`: todos los registros filtrados y ordenados (modo cliente).
+   * `page`: solo la página recibida (modo servidor): exporta desde el backend con `query`.
+   */
+  scope: 'all' | 'page';
+  rows: T[];
+  /** Columnas visibles, en su orden (sin la de acciones). */
+  columns: ColumnDef<T>[];
+  query: TableQueryParams & { search: string };
 }
 
 export interface SelectionContext<T> {
@@ -290,6 +369,10 @@ export interface ToolbarContext<T> extends SelectionContext<T> {
   clearFilters: () => void;
   filtersVisible: boolean;
   toggleFilters: () => void;
+  search: string;
+  setSearch: (search: string) => void;
+  density: DataTableDensity;
+  setDensity: (density: DataTableDensity) => void;
 }
 
 export interface HeaderRenderContext<T> {
@@ -319,8 +402,9 @@ export interface PaginationContext {
 }
 
 export interface EmptyStateContext {
-  /** `true`: hay filtros sin coincidencias. `false`: no existen registros. */
+  /** `true`: hay filtros o búsqueda sin coincidencias. `false`: no existen registros. */
   hasActiveFilters: boolean;
+  /** Quita filtros y búsqueda. */
   clearFilters: () => void;
 }
 
@@ -373,11 +457,30 @@ export interface DataTableProps<T> {
   filters?: TableFilter[];
   defaultFilters?: TableFilter[];
   onFiltersChange?: (filters: TableFilter[]) => void;
+  /** Visibilidad del panel de filtros avanzados (los de encabezado siempre están a la vista). */
   filtersVisible?: boolean;
   defaultFiltersVisible?: boolean;
   onFiltersVisibleChange?: (visible: boolean) => void;
-  /** Muestra un chip por cada filtro aplicado. */
+  /** Muestra un chip por cada filtro aplicado (y por la búsqueda), con «Limpiar todos». */
   showFilterChips?: boolean;
+  /** Ubicación por defecto de los filtros de columna. Por defecto, `header`. */
+  filterPlacement?: FilterPlacement;
+  /** Por defecto, `smart`. */
+  headerMode?: HeaderMode;
+
+  /* Búsqueda */
+  /** Buscador integrado en la toolbar. Se activa también al pasar `search` o `onSearchChange`. */
+  enableSearch?: boolean;
+  /** `client`: busca en el texto de las columnas `searchable`. `server`: solo notifica. Por defecto, `filterMode`. */
+  searchMode?: DataTableMode;
+  /** Texto aplicado, controlado. */
+  search?: string;
+  defaultSearch?: string;
+  /** Recibe el texto después del debounce. */
+  onSearchChange?: (search: string) => void;
+  searchPlaceholder?: string;
+  /** Por defecto, 350 ms. */
+  searchDebounceMs?: number;
 
   /* Orden */
   enableSorting?: boolean;
@@ -402,6 +505,18 @@ export interface DataTableProps<T> {
   defaultColumnVisibility?: ColumnVisibility;
   onColumnVisibilityChange?: (visibility: ColumnVisibility) => void;
 
+  /* Preferencias del usuario */
+  /**
+   * Identificador estable y único de la tabla (p. ej. `users.list`). Necesario para guardar
+   * preferencias en el navegador.
+   */
+  tableId?: string;
+  /**
+   * Guarda en `localStorage` la densidad y las columnas visibles elegidas, por `tableId`.
+   * Solo preferencias visuales: nunca datos, filtros ni búsquedas.
+   */
+  persistPreferences?: boolean | { density?: boolean; columns?: boolean };
+
   /* Filas */
   isRowDisabled?: (row: T) => boolean;
   onRowClick?: (row: T) => void;
@@ -410,7 +525,19 @@ export interface DataTableProps<T> {
   getRowProps?: (context: RowContext<T>) => DataTableRowProps;
   /** Agrega una última columna con las acciones de cada fila. */
   rowActions?: (context: RowContext<T>) => ReactNode;
+  /**
+   * Alternativa declarativa a `rowActions`: la tabla muestra un botón de menú con estas
+   * acciones. Decide aquí, según permisos, cuáles existen. Se ignora si hay `rowActions`.
+   */
+  getRowActions?: (context: RowContext<T>) => RowAction[];
   rowActionsHeader?: string;
+  /**
+   * Fija la columna de acciones a la derecha (`position: sticky`) para que siga a la vista al
+   * desplazar horizontalmente. Por defecto, `true`.
+   */
+  stickyRowActions?: boolean;
+  /** Proceso en curso por fila. Afecta solo a esa fila; la tabla sigue usable. */
+  getRowState?: (row: T, rowId: RowId) => DataTableRowState | undefined;
 
   /* Filas expandibles */
   /** Por defecto se activa al definir `renderExpandedRow`. */
@@ -431,15 +558,44 @@ export interface DataTableProps<T> {
   errorMessage?: string;
   onRetry?: () => void;
   emptyMessage?: string;
+  /** Texto de apoyo cuando no existen registros. */
+  emptyDescription?: string;
+  /** Acción del estado sin registros (p. ej. «Nuevo usuario»). Respeta tú los permisos. */
+  emptyAction?: ReactNode;
   noResultsMessage?: string;
 
   /* Apariencia */
   ariaLabel?: string;
   title?: ReactNode;
+  /** Texto de apoyo bajo el título. */
+  description?: ReactNode;
+  /**
+   * Botón «agregar» a la izquierda de la toolbar. Pásalo solo si el usuario tiene el permiso: sin
+   * él, el botón no aparece.
+   */
+  onAdd?: () => void;
+  /** Tooltip y nombre accesible del botón «agregar». Por defecto, «Agregar». */
+  addLabel?: string;
+  /**
+   * Varias formas de crear (p. ej. «Agregar integrante» y «Nueva persona»): el «+» abre un menú.
+   * Con una sola, equivale a `onAdd` pero admite estado deshabilitado con motivo. Tiene prioridad
+   * sobre `onAdd`. Incluye solo las acciones que el permiso permite.
+   */
+  addActions?: DataTableAddAction[];
   toolbarActions?: ReactNode;
   /** Por defecto aparece solo si tiene algo que mostrar. */
   enableToolbar?: boolean;
+  /** Densidad controlada. Con el selector activo, acompáñala de `onDensityChange`. */
   density?: DataTableDensity;
+  /** Densidad inicial. Por defecto, `normal`. */
+  defaultDensity?: DataTableDensity;
+  onDensityChange?: (density: DataTableDensity) => void;
+  /** Deja que el usuario elija la densidad desde la toolbar. */
+  enableDensitySelector?: boolean;
+  /** Botón «Exportar» en la toolbar. La tabla no genera archivos: entrega filas y consulta. */
+  onExport?: (context: DataTableExportContext<T>) => void;
+  /** Con dos o más formatos, el botón abre un menú. */
+  exportFormats?: readonly DataTableExportFormat[];
   stickyHeader?: boolean;
   /** Alto máximo del área con scroll. Con `stickyHeader`, por defecto `70vh`. */
   maxHeight?: number | string;

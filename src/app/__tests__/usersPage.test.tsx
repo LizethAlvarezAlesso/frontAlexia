@@ -162,4 +162,37 @@ describe('Contraseña temporal', () => {
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/admin/users'), { timeout: 8000 });
   });
+
+  it('filtra desde el encabezado por nombre y estado, y descarga el Excel con esos filtros', async () => {
+    const createObjectURL = vi.fn((blob: Blob) => (blob.size > 0 ? 'blob:usuarios' : ''));
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() }));
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    const { user } = renderUsers();
+    const table = await screen.findByRole('table', { name: 'Usuarios de la organización' }, { timeout: 8000 });
+
+    await user.type(within(table).getByLabelText('Filtrar Usuario'), 'aguilar');
+    await waitFor(() => expect(within(table).getByText('Ana Aguilar')).toBeInTheDocument(), { timeout: 5000 });
+    await waitFor(() => expect(within(table).queryByText('Ana Benítez')).not.toBeInTheDocument(), { timeout: 5000 });
+
+    await user.click(within(table).getByRole('combobox', { name: 'Filtrar Estado' }));
+    await user.click(await screen.findByRole('option', { name: 'Inactivo' }));
+    await waitFor(() => expect(within(table).queryByText('Ana Aguilar')).not.toBeInTheDocument(), { timeout: 5000 });
+    expect(await within(table).findByText('Héctor Aguilar', {}, { timeout: 5000 })).toBeInTheDocument();
+    // Los filtros viven en el encabezado; la toolbar cuenta las columnas filtradas.
+    expect(within(table).getByLabelText('Filtrar Usuario')).toHaveValue('aguilar');
+    expect(screen.getByRole('button', { name: 'Limpiar filtros (2 columnas filtradas)' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Exportar como Excel' }));
+    expect(await screen.findByText('Archivo de Excel descargado', {}, { timeout: 8000 })).toBeInTheDocument();
+    expect(createObjectURL).toHaveBeenCalledTimes(1);
+    const link = click.mock.contexts[0] as HTMLAnchorElement;
+    expect(link.download).toMatch(/^usuarios-\d{4}-\d{2}-\d{2}\.xlsx$/);
+    const blob = createObjectURL.mock.calls[0]?.[0];
+    expect(blob?.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    const text = new TextDecoder().decode(new Uint8Array(await (blob as Blob).arrayBuffer()));
+    // Solo lo filtrado: Héctor (inactivo) sí, Ana (activa) no.
+    expect(text).toContain('Héctor');
+    expect(text).not.toContain('ana.aguilar@');
+    click.mockRestore();
+  });
 });

@@ -6,6 +6,8 @@ import type { ColumnDef, DataTableDensity, FilterValue, TableFilter } from '../t
 import { CELL_PADDING, getColumnDisplay, HEADER_BACKGROUND, getPinnedStyles } from './dataTable.styles';
 
 interface DataTableFiltersProps<T> {
+  /** La columna filtra desde el encabezado (y no desde la toolbar o el panel). */
+  isHeaderFilter: (column: ColumnDef<T>) => boolean;
   columns: TableColumn<T>[];
   controlPins: { expand?: ColumnPin; select?: ColumnPin };
   density: DataTableDensity;
@@ -19,6 +21,7 @@ interface DataTableFiltersProps<T> {
 
 /** Segunda fila del encabezado. Al ocultarla sigue montada para no perder lo que se está escribiendo. */
 export function DataTableFilters<T>({
+  isHeaderFilter,
   columns,
   controlPins,
   density,
@@ -48,7 +51,7 @@ export function DataTableFilters<T>({
             verticalAlign: 'top',
           }}
         >
-          {def.filter && (
+          {def.filter && isHeaderFilter(def) && (
             <FilterControl
               key={getControlKey(def.id)}
               config={def.filter}

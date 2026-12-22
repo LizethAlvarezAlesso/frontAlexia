@@ -15,8 +15,10 @@ export function MultiSelectFilter<T>({
   label,
   value,
   onChange,
+  placeholder: displayPlaceholder,
 }: FilterControlProps<MultiSelectFilterConfig<T>>) {
-  const { options, placeholder = 'Todos' } = config;
+  const { options } = config;
+  const placeholder = displayPlaceholder ?? config.placeholder ?? 'Todos';
   const { draft, setDraft, commit } = useDebouncedDraft<string[]>({
     value: Array.isArray(value) ? value.map(String) : [],
     onCommit: (keys) =>

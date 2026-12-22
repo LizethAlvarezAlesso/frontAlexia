@@ -40,12 +40,22 @@ beforeEach(() => {
 
 describe('Roles', () => {
   it('lista los roles y no deja eliminar el de la plataforma ni uno en uso', async () => {
-    renderRoles();
+    const user = renderRoles();
     const table = await screen.findByRole('table', { name: 'Roles' }, { timeout: 8000 });
     expect(await within(table).findByText('Administrador TI', undefined, { timeout: 5000 })).toBeInTheDocument();
-    expect(within(table).getByRole('button', { name: 'Eliminar Administrador TI' })).toBeDisabled();
-    expect(within(table).getByRole('button', { name: 'Eliminar Consulta' })).toBeDisabled();
-    expect(within(table).getByRole('button', { name: 'Eliminar Auditor' })).toBeEnabled();
+    expect(within(table).getByRole('columnheader', { name: 'Opciones' })).toBeInTheDocument();
+
+    // «Eliminar» vive en el menú de opciones; si no procede, queda deshabilitado con su motivo.
+    const deleteItem = async (role: string) => {
+      await user.click(within(table).getByRole('button', { name: `Acciones de ${role}` }));
+      const item = await screen.findByRole('menuitem', { name: 'Eliminar' });
+      const disabled = item.getAttribute('aria-disabled') === 'true';
+      await user.keyboard('{Escape}');
+      return disabled;
+    };
+    expect(await deleteItem('Administrador TI')).toBe(true);
+    expect(await deleteItem('Consulta')).toBe(true);
+    expect(await deleteItem('Auditor')).toBe(false);
   });
 
   it('crea un rol con permisos elegidos por módulo', async () => {

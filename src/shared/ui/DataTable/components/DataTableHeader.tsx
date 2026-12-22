@@ -6,8 +6,24 @@ import TableSortLabel from '@mui/material/TableSortLabel';
 import Tooltip from '@mui/material/Tooltip';
 import { visuallyHidden } from '@shared/theme';
 import type { ColumnPin, TableColumn } from '../hooks/useTableColumns';
-import type { DataTableDensity, SelectionMode, TableSort } from '../types/dataTable.types';
-import { CELL_PADDING, getColumnLayout, getPinnedStyles, HEADER_BACKGROUND } from './dataTable.styles';
+import type {
+  ColumnDef,
+  DataTableDensity,
+  FilterValue,
+  HeaderMode,
+  SelectionMode,
+  TableFilter,
+  TableSort,
+} from '../types/dataTable.types';
+import {
+  CELL_PADDING,
+  getColumnLayout,
+  getPinEdgeClass,
+  getPinnedStyles,
+  HEADER_BACKGROUND,
+  HEADER_ROW_HEIGHT,
+} from './dataTable.styles';
+import { SmartColumnHeader } from './SmartColumnHeader';
 
 const ARIA_SORT = { asc: 'ascending', desc: 'descending' } as const;
 
@@ -25,6 +41,12 @@ interface DataTableHeaderProps<T> {
   isPagePartiallySelected: boolean;
   hasSelectableRows: boolean;
   onTogglePage: () => void;
+  /** `smart`: los filtros de encabezado viven en el título. `default`: solo títulos y orden. */
+  headerMode: HeaderMode;
+  filters: TableFilter[];
+  isHeaderFilter: (column: ColumnDef<T>) => boolean;
+  getControlKey: (columnId: string) => string;
+  onFilterChange: (column: ColumnDef<T>, value: FilterValue | undefined) => void;
 }
 
 export function DataTableHeader<T>({
@@ -41,9 +63,14 @@ export function DataTableHeader<T>({
   isPagePartiallySelected,
   hasSelectableRows,
   onTogglePage,
+  headerMode,
+  filters,
+  isHeaderFilter,
+  getControlKey,
+  onFilterChange,
 }: DataTableHeaderProps<T>) {
   return (
-    <TableRow>
+    <TableRow sx={{ height: HEADER_ROW_HEIGHT[density] }}>
       {enableExpandableRows && (
         <TableCell padding="checkbox" data-pinned={controlPins.expand?.side} sx={getPinnedStyles(controlPins.expand, HEADER_BACKGROUND)}>
           <Box component="span" sx={visuallyHidden}>
@@ -73,8 +100,27 @@ export function DataTableHeader<T>({
       {columns.map(({ def, pin }) => {
         const direction = sorting.find(({ columnId }) => columnId === def.id)?.direction;
         const title = def.renderHeader?.({ column: def, sortDirection: direction }) ?? def.header;
-        const label =
-          enableSorting && def.sortable ? (
+        const isSortable = enableSorting && Boolean(def.sortable);
+        const smartFilter = headerMode === 'smart' && def.filter && isHeaderFilter(def) ? def.filter : undefined;
+        const label = smartFilter ? (
+          <>
+            {/* El título sigue siendo el nombre accesible de la columna aunque se vea el valor. */}
+            <Box component="span" sx={visuallyHidden}>
+              {def.header}
+            </Box>
+            <SmartColumnHeader
+              column={def}
+              config={smartFilter}
+              filter={filters.find(({ columnId }) => columnId === def.id)}
+              controlKey={getControlKey(def.id)}
+              onFilterChange={(value) => onFilterChange(def, value)}
+              sortable={isSortable}
+              sortDirection={direction}
+              onToggleSort={() => onToggleSort(def.id)}
+            />
+          </>
+        ) :
+          isSortable ? (
             <TableSortLabel
               active={direction !== undefined}
               direction={direction ?? 'asc'}
@@ -92,14 +138,26 @@ export function DataTableHeader<T>({
             align={def.align}
             aria-sort={direction && ARIA_SORT[direction]}
             data-pinned={pin?.side}
+            className={getPinEdgeClass(pin)}
             sx={{
               ...CELL_PADDING[density],
               ...getColumnLayout(def),
               ...getPinnedStyles(pin, HEADER_BACKGROUND),
+              ...(smartFilter && { px: { xs: 0.5, sm: 1 }, py: 0.5, minWidth: def.minWidth ?? 140 }),
               whiteSpace: 'nowrap',
+              color: 'text.primary',
+              '&:hover .DataTable-sortButton, &:focus-within .DataTable-sortButton': { opacity: 1 },
+              textTransform: 'none',
+              '& .MuiTableSortLabel-root:hover, & .MuiTableSortLabel-root.Mui-active': { color: 'primary.main' },
+              '& .MuiTableSortLabel-root:focus-visible': {
+                outline: 2,
+                outlineColor: 'primary.main',
+                outlineOffset: 2,
+                borderRadius: 0.5,
+              },
             }}
           >
-            {def.headerTooltip ? (
+            {def.headerTooltip && !smartFilter ? (
               <Tooltip title={def.headerTooltip} describeChild>
                 {label}
               </Tooltip>

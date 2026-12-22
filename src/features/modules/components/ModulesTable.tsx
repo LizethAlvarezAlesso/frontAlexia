@@ -2,7 +2,6 @@ import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
@@ -12,6 +11,7 @@ import {
   StatusChip,
   type ColumnDef,
   type DataTableProps,
+  type RowAction,
   type StatusTone,
   type TableFilter,
 } from '@shared/ui';
@@ -34,6 +34,8 @@ const columns: ColumnDef<AppModule>[] = [
     id: 'name',
     accessorKey: 'name',
     header: 'Módulo',
+    // El backend busca por nombre o ruta: la página envía este filtro como `search`.
+    filter: { type: 'text' },
     renderCell: ({ row }) => (
       // La sangría muestra la jerarquía; el tipo y el padre también están en sus columnas.
       <Stack direction="row" sx={{ alignItems: 'center', gap: 1.5, py: 0.5, pl: { xs: 0, sm: (row.depth - 1) * 3 } }}>
@@ -93,7 +95,7 @@ const columns: ColumnDef<AppModule>[] = [
     id: 'state',
     header: 'Estado',
     hideBelow: 'sm',
-    renderCell: ({ row }) => <StatusChip {...stateOf(row)} />,
+    renderCell: ({ row }) => <StatusChip {...stateOf(row)} variant="soft" />,
   },
   { id: 'sortOrder', accessorKey: 'sortOrder', header: 'Orden', hideBelow: 'lg', align: 'right' },
 ];
@@ -116,11 +118,41 @@ interface ModulesTableProps extends ControlledTableProps {
   /** Sin callback, la acción no se ofrece (p. ej. por falta de permiso). */
   onEdit?: (module: AppModule) => void;
   onDelete?: (module: AppModule) => void;
+  /** Alta de módulo; la página lo pasa solo con el permiso. */
+  onAdd?: () => void;
 }
 
-/** Presentación: recibe datos y callbacks, no sabe de la API. */
-export function ModulesTable({ modules, total, isSearching, onEdit, onDelete, ...table }: ModulesTableProps) {
-  const hasActions = Boolean(onEdit || onDelete);
+/** Motivo por el que un módulo no se puede eliminar; `undefined` si sí se puede. */
+const deleteBlocker = (module: AppModule) => {
+  if (module.isSystem) return 'Los módulos de la plataforma no se eliminan';
+  if (module.childrenCount > 0) return 'Primero mueve o elimina los módulos que contiene';
+  return undefined;
+};
+
+/**
+ * Presentación: recibe datos y callbacks, no sabe de la API. La jerarquía (padres, hijos, únicos)
+ * llega ordenada del backend y se muestra con sangría en la columna Módulo; no se aplana.
+ */
+export function ModulesTable({ modules, total, isSearching, onEdit, onDelete, onAdd, ...table }: ModulesTableProps) {
+  const actionsFor = (module: AppModule): RowAction[] => {
+    const blocker = deleteBlocker(module);
+    return [
+      ...(onEdit ? [{ label: 'Editar', icon: <EditOutlined fontSize="small" />, onClick: () => onEdit(module) }] : []),
+      ...(onDelete
+        ? [
+            {
+              label: 'Eliminar',
+              icon: <DeleteOutline fontSize="small" />,
+              variant: 'destructive' as const,
+              disabled: blocker !== undefined,
+              tooltip: blocker,
+              // La confirmación la muestra la página.
+              onClick: () => onDelete(module),
+            },
+          ]
+        : []),
+    ];
+  };
 
   return (
     <DataTable<AppModule>
@@ -133,50 +165,14 @@ export function ModulesTable({ modules, total, isSearching, onEdit, onDelete, ..
       getRowLabel={(module) => module.name}
       paginationMode="server"
       filterMode="server"
-      showFilterChips
+      headerMode="smart"
+      onAdd={onAdd}
+      addLabel="Nuevo módulo"
       rowsPerPageOptions={[10, 25, 50, 100]}
       emptyMessage={isSearching ? 'Ningún módulo coincide con la búsqueda' : 'Aún no hay módulos'}
       renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
-      rowActionsHeader="Acciones"
-      rowActions={
-        hasActions
-          ? ({ row }) => (
-              <>
-                {onEdit && (
-                  <Tooltip title={`Editar ${row.name}`}>
-                    <IconButton size="small" aria-label={`Editar ${row.name}`} onClick={() => onEdit(row)}>
-                      <EditOutlined fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {onDelete && (
-                  <Tooltip
-                    title={
-                      row.isSystem
-                        ? 'Los módulos de la plataforma no se eliminan'
-                        : row.childrenCount > 0
-                          ? 'Primero mueve o elimina los módulos que contiene'
-                          : `Eliminar ${row.name}`
-                    }
-                  >
-                    {/* El span mantiene el tooltip cuando el botón está deshabilitado. */}
-                    <span>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        aria-label={`Eliminar ${row.name}`}
-                        disabled={row.isSystem || row.childrenCount > 0}
-                        onClick={() => onDelete(row)}
-                      >
-                        <DeleteOutline fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                )}
-              </>
-            )
-          : undefined
-      }
+      rowActionsHeader="Opciones"
+      getRowActions={onEdit || onDelete ? ({ row }) => actionsFor(row) : undefined}
     />
   );
 }

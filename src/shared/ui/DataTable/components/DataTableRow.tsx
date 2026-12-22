@@ -1,4 +1,4 @@
-import { memo, useId, type KeyboardEvent, type MouseEvent } from 'react';
+import { memo, useId, useMemo, type KeyboardEvent, type MouseEvent } from 'react';
 import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowRightIcon from '@mui/icons-material/KeyboardArrowRight';
 import Checkbox from '@mui/material/Checkbox';
@@ -6,9 +6,16 @@ import IconButton from '@mui/material/IconButton';
 import TableCell from '@mui/material/TableCell';
 import TableRow from '@mui/material/TableRow';
 import type { ColumnPin, TableColumn } from '../hooks/useTableColumns';
-import type { DataTableDensity, DataTableProps, RowContext, RowId } from '../types/dataTable.types';
-import { getPinnedStyles, getRowTint } from './dataTable.styles';
+import type {
+  DataTableDensity,
+  DataTableProps,
+  DataTableRowState,
+  RowContext,
+  RowId,
+} from '../types/dataTable.types';
+import { getPinnedStyles, getRowTint, ROW_HEIGHT } from './dataTable.styles';
 import { DataTableCell } from './DataTableCell';
+import { DataTableRowProgress } from './DataTableRowProgress';
 
 const INTERACTIVE_ELEMENTS = 'a, button, input, select, textarea, label, [role="button"], [role="checkbox"]';
 
@@ -33,7 +40,18 @@ export interface DataTableRowOptions<T>
   onRowClick?: (row: T) => void;
 }
 
-interface DataTableRowProps<T> extends RowContext<T>, DataTableRowOptions<T> {
+/** El estado llega desarmado en primitivos para que `memo` compare valores, no objetos nuevos. */
+interface RowStateProps {
+  statePending: boolean;
+  stateProgress: number | undefined;
+  stateLabel: string | undefined;
+  stateTone: DataTableRowState['tone'];
+  stateDisabled: boolean;
+  /** `getRowState` devolvió algo para esta fila. */
+  hasState: boolean;
+}
+
+interface DataTableRowProps<T> extends Omit<RowContext<T>, 'rowState'>, DataTableRowOptions<T>, RowStateProps {
   label: string;
   selected: boolean;
   selectable: boolean;
@@ -51,8 +69,8 @@ function DataTableRowBase<T>({
   controlPins,
   density,
   selected,
-  selectable,
-  disabled,
+  selectable: selectableByRow,
+  disabled: disabledByRow,
   expanded,
   expandable,
   enableSelection,
@@ -63,10 +81,28 @@ function DataTableRowBase<T>({
   getRowProps,
   renderExpandedRow,
   renderRow,
+  statePending,
+  stateProgress,
+  stateLabel,
+  stateTone,
+  stateDisabled,
+  hasState,
 }: DataTableRowProps<T>) {
   const detailId = useId();
-  const context: RowContext<T> = { row, rowId, rowIndex };
+  const rowState = useMemo<DataTableRowState | undefined>(
+    () =>
+      hasState
+        ? { pending: statePending, progress: stateProgress, label: stateLabel, tone: stateTone, disabled: stateDisabled }
+        : undefined,
+    [hasState, statePending, stateProgress, stateLabel, stateTone, stateDisabled],
+  );
+  const context: RowContext<T> = { row, rowId, rowIndex, rowState };
+  const disabled = disabledByRow || stateDisabled;
+  const selectable = selectableByRow && !stateDisabled;
   const isClickable = Boolean(onRowClick) && !disabled;
+  // La barra va en la primera celda que no está fija: una celda fija (sticky) la encerraría.
+  const progressColumnIndex = Math.max(0, columns.findIndex(({ pin }) => !pin));
+  const progress = rowState?.pending ? <DataTableRowProgress state={rowState} rowLabel={label} /> : null;
 
   const cells = (
     <>
@@ -97,8 +133,14 @@ function DataTableRowBase<T>({
           />
         </TableCell>
       )}
-      {columns.map((column) => (
-        <DataTableCell key={column.def.id} column={column} density={density} {...context} />
+      {columns.map((column, index) => (
+        <DataTableCell
+          key={column.def.id}
+          column={column}
+          density={density}
+          {...context}
+          overlay={index === progressColumnIndex ? progress : undefined}
+        />
       ))}
     </>
   );
@@ -123,11 +165,13 @@ function DataTableRowBase<T>({
         hover
         selected={selected}
         aria-disabled={disabled || undefined}
+        aria-busy={rowState?.pending || undefined}
         tabIndex={isClickable ? 0 : undefined}
         {...rowProps}
         onClick={handleClick}
         onKeyDown={handleKeyDown}
         sx={[
+          { height: ROW_HEIGHT[density], position: 'relative' },
           (theme) => getRowTint(theme, selected),
           isClickable && {
             cursor: 'pointer',

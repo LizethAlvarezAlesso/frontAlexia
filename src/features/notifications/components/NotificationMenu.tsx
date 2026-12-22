@@ -9,16 +9,39 @@ import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { DemoDataChip, ErrorState } from '@shared/ui';
+import { PANEL_PAGE_SIZE } from '../constants';
+import { useBrowserPush } from '../hooks/useBrowserPush';
 import { useMarkAllAsRead } from '../hooks/useMarkAllAsRead';
 import { useNotifications } from '../hooks/useNotifications';
+import { useSetNotificationRead } from '../hooks/useSetNotificationRead';
+import { useUnreadCount } from '../hooks/useUnreadCount';
+import { BrowserPushControl } from './BrowserPushControl';
 import { NotificationList } from './NotificationList';
 
-export function NotificationMenu() {
+const PANEL_QUERY = { page: 0, pageSize: PANEL_PAGE_SIZE, status: 'all' } as const;
+
+interface NotificationMenuProps {
+  /**
+   * Si la persona tiene la bandeja (`notifications:access`). Lo decide el layout con los permisos de
+   * la sesión; ocultar la campana es experiencia: el backend autoriza cada solicitud.
+   */
+  enabled: boolean;
+}
+
+export function NotificationMenu({ enabled }: NotificationMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const titleId = useId();
-  const { data = [], isPending, error, refetch } = useNotifications();
+  const open = anchor !== null;
+  const { data: unreadCount = 0 } = useUnreadCount(enabled);
+  const { data, isPending, error, refetch } = useNotifications(PANEL_QUERY, enabled && open);
   const markAllAsRead = useMarkAllAsRead();
-  const unreadCount = data.filter((notification) => !notification.read).length;
+  const setRead = useSetNotificationRead();
+  const push = useBrowserPush(enabled);
+
+  if (!enabled) return null;
+
+  const notifications = data?.items ?? [];
+  const total = data?.total ?? 0;
 
   return (
     <>
@@ -26,17 +49,17 @@ export function NotificationMenu() {
         <IconButton
           aria-label={unreadCount > 0 ? `Notificaciones (${unreadCount} sin leer)` : 'Notificaciones'}
           aria-haspopup="dialog"
-          aria-expanded={anchor !== null}
+          aria-expanded={open}
           onClick={(event) => setAnchor(event.currentTarget)}
           sx={(theme) => ({ width: theme.alexia.layout.touchTarget, height: theme.alexia.layout.touchTarget })}
         >
-          <Badge badgeContent={unreadCount} color="primary">
+          <Badge badgeContent={unreadCount} max={99} color="primary">
             <NotificationsNoneOutlined />
           </Badge>
         </IconButton>
       </Tooltip>
       <Popover
-        open={anchor !== null}
+        open={open}
         anchorEl={anchor}
         onClose={() => setAnchor(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
@@ -64,19 +87,50 @@ export function NotificationMenu() {
           </Typography>
           {unreadCount > 0 && (
             <Button size="small" variant="text" loading={markAllAsRead.isPending} onClick={() => markAllAsRead.mutate()}>
-              Marcar como leídas
+              Marcar todas como leídas
             </Button>
           )}
         </Stack>
+        <BrowserPushControl
+          status={push.status}
+          pending={push.pending}
+          failed={push.failed}
+          onTurnOn={push.turnOn}
+          onTurnOff={push.turnOff}
+        />
         {error ? (
           <ErrorState error={error} onRetry={() => void refetch()} />
         ) : (
-          <NotificationList notifications={data} loading={isPending} />
+          <NotificationList
+            notifications={notifications}
+            loading={isPending}
+            pendingId={setRead.isPending ? setRead.variables.id : null}
+            onToggleRead={({ id, read }) => setRead.mutate({ id, read: !read })}
+          />
         )}
-        {data.length > 0 && (
-          <Box sx={{ px: 2, py: 1.5, borderTop: 1, borderColor: 'divider', '&:empty': { display: 'none' } }}>
-            <DemoDataChip />
-          </Box>
+        {(total > notifications.length || notifications.length > 0) && (
+          <Stack
+            direction="row"
+            sx={{
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              gap: 1,
+              px: 2,
+              py: 1.5,
+              borderTop: 1,
+              borderColor: 'divider',
+              '&:empty': { display: 'none' },
+            }}
+          >
+            {total > notifications.length && (
+              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                {`Se muestran las ${notifications.length} más recientes de ${total}.`}
+              </Typography>
+            )}
+            <Box sx={{ '&:empty': { display: 'none' } }}>
+              <DemoDataChip />
+            </Box>
+          </Stack>
         )}
       </Popover>
     </>

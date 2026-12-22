@@ -33,7 +33,14 @@ export const MOCK_TOKENS = {
 
 /** Permisos de ejemplo por rol. En producción los resuelve el backend. */
 // Alexia AI: «viewer» solo ve el asistente (lectura) y «editor» puede consultar.
-const VIEWER_PERMISSIONS: Permission[] = ['applications:read', 'clients:read', 'reports:read', 'ai_assistant:access'];
+// Bandeja propia: la tienen todos los roles globales (migración 0007 del backend).
+const VIEWER_PERMISSIONS: Permission[] = [
+  'applications:read',
+  'clients:read',
+  'reports:read',
+  'ai_assistant:access',
+  'notifications:access',
+];
 const EDITOR_PERMISSIONS: Permission[] = [
   ...VIEWER_PERMISSIONS,
   'clients:create',

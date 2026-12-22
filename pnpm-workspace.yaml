@@ -11,3 +11,8 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/visitor-keys@8.76.0'
   - typescript-eslint@8.76.0
   - vite@8.4.3
+allowBuilds:
+  # Only warns about version-scheme mismatches of dependents: not needed.
+  protobufjs: false
+  # Only writes Firebase App Hosting web config at install time (FIREBASE_WEBAPP_CONFIG): not used.
+  '@firebase/util': false

@@ -8,7 +8,8 @@ import Tooltip from '@mui/material/Tooltip';
 import type { Theme } from '@mui/material/styles';
 import { sweepX } from '@shared/theme';
 import { AssistantTrigger } from '@features/ai-assistant';
-import { NotificationMenu } from '@features/notifications';
+import { usePermissions } from '@features/auth';
+import { NOTIFICATIONS_PERMISSION, NotificationMenu } from '@features/notifications';
 import { AlexiaLogo, Breadcrumbs, type BreadcrumbItem } from '@shared/ui';
 import { AppearanceButton } from './appearance/AppearanceButton';
 import { UserMenu } from './UserMenu';
@@ -37,6 +38,7 @@ export function AdminHeader({
   onOpenPreferences,
   arePreferencesOpen,
 }: AdminHeaderProps) {
+  const { can } = usePermissions();
   const menuLabel = isMenuExpanded ? 'Contraer menú' : 'Expandir menú';
 
   return (
@@ -126,7 +128,7 @@ export function AdminHeader({
 
       <AppearanceButton open={arePreferencesOpen} onClick={onOpenPreferences} />
       <AssistantTrigger />
-      <NotificationMenu />
+      <NotificationMenu enabled={can(NOTIFICATIONS_PERMISSION)} />
       <UserMenu onOpenPreferences={onOpenPreferences} />
     </Box>
   );

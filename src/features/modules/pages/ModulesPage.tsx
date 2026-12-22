@@ -1,9 +1,14 @@
 import { useState } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import Button from '@mui/material/Button';
-import { CanAccess, usePermissions } from '@features/auth';
-import { useDebounce, useDisclosure } from '@shared/hooks';
-import { ConfirmDialog, DemoDataChip, ModulePageLayout, SearchField, useNotify, type TableFilter } from '@shared/ui';
+import { usePermissions } from '@features/auth';
+import { useDisclosure } from '@shared/hooks';
+import {
+  ConfirmDialog,
+  DemoDataChip,
+  extractSearchFilter,
+  ModulePageLayout,
+  useNotify,
+  type TableFilter,
+} from '@shared/ui';
 import type { ModuleChanges, ModuleInput } from '../api/modules.repository';
 import { ModuleFormDialog } from '../components/ModuleFormDialog';
 import { ModulesTable } from '../components/ModulesTable';
@@ -55,15 +60,15 @@ export default function ModulesPage() {
   const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(25);
   const [filters, setFilters] = useState<TableFilter[]>([]);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search);
+  // El filtro de la columna Módulo busca por nombre o ruta (`search` del API).
+  const { search, filters: apiFilters } = extractSearchFilter(filters, 'name');
 
   const { data, isLoading, isFetching, error, refetch } = useModules({
     page,
     pageSize,
-    filters,
+    filters: apiFilters,
     sorting: [],
-    search: debouncedSearch,
+    search,
   });
   const formDialog = useDisclosure<AppModule>();
   const deleteDialog = useDisclosure<AppModule>();
@@ -102,26 +107,7 @@ export default function ModulesPage() {
       <ModulePageLayout
         title="Módulos"
         description="Define el menú del sistema: módulos padre, pantallas únicas y pantallas hijas, con su ruta e icono."
-        actions={
-          <>
-            <DemoDataChip />
-            <CanAccess permission={MODULE_PERMISSIONS.manage}>
-              <Button startIcon={<AddIcon />} onClick={() => formDialog.open()}>
-                Nuevo módulo
-              </Button>
-            </CanAccess>
-          </>
-        }
-        filters={
-          <SearchField
-            value={search}
-            onChange={(value) => {
-              setSearch(value);
-              setPage(0);
-            }}
-            placeholder="Buscar por nombre o ruta"
-          />
-        }
+        actions={<DemoDataChip />}
       >
         <ModulesTable
           modules={data?.items}
@@ -132,7 +118,7 @@ export default function ModulesPage() {
           loading={isLoading}
           refreshing={isFetching}
           error={error}
-          isSearching={debouncedSearch.trim() !== ''}
+          isSearching={search.trim() !== ''}
           onRetry={() => void refetch()}
           onPageChange={setPage}
           onPageSizeChange={setPageSize}
@@ -142,6 +128,8 @@ export default function ModulesPage() {
           }}
           onEdit={canManage ? formDialog.open : undefined}
           onDelete={canManage ? deleteDialog.open : undefined}
+          // Ocultar el botón no es seguridad: el backend vuelve a autorizar el alta.
+          onAdd={canManage ? () => formDialog.open() : undefined}
         />
       </ModulePageLayout>
 

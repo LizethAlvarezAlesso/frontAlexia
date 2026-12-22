@@ -72,7 +72,7 @@ describe('filtros', () => {
     expect(getNames()).toEqual(['Carlos Lopez']);
     await user.type(filterInput('Nombre'), 'lopez');
     await waitFor(() => expect(getNames()).toEqual(['Álvaro López']));
-    expect(screen.getByText('1–1 de 2')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 1 – 1 de 2 registros')).toBeInTheDocument();
   });
 
   it('combina varios filtros', async () => {
@@ -110,7 +110,7 @@ describe('filtros', () => {
     unmount();
 
     renderTable({ defaultFilters });
-    await user.click(screen.getByRole('button', { name: 'Limpiar filtros' }));
+    await user.click(screen.getByRole('button', { name: /^Limpiar filtros/ }));
     expect(getNames()).toHaveLength(4);
     expect(filterInput('Nombre')).toHaveValue('');
   });
@@ -119,7 +119,7 @@ describe('filtros', () => {
     const user = userEvent.setup();
     renderTable({ defaultFilters: [nameFilter('lopez')] });
     await user.click(screen.getByRole('button', { name: 'Ocultar filtros (1 activos)' }));
-    expect(filterInput('Nombre')).not.toBeVisible();
+    await waitFor(() => expect(filterInput('Nombre')).not.toBeVisible());
     expect(getNames()).toEqual(['Álvaro López', 'Carlos Lopez']);
     await user.click(screen.getByRole('button', { name: 'Mostrar filtros (1 activos)' }));
     expect(filterInput('Nombre')).toBeVisible();
@@ -320,7 +320,7 @@ describe('modo servidor', () => {
       sorting: [{ columnId: 'name', direction: 'desc' }],
     });
     expect(getNames()).toEqual(people.map(({ name }) => name));
-    expect(screen.getByText('7–8 de 100')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 7 – 8 de 100 registros')).toBeInTheDocument();
   });
 
   it('notifica filtros y orden, y pide la primera página', async () => {
@@ -349,9 +349,9 @@ describe('modo servidor', () => {
 
   it('funciona sin conocer el total', () => {
     const { rerender } = renderTable({ ...serverProps, totalRows: undefined, data: people.slice(0, 2) });
-    expect(screen.getByText('7–8 de más de 8')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 7 – 8 de más de 8 registros')).toBeInTheDocument();
     rerender(<DataTable columns={columns} {...serverProps} totalRows={undefined} data={people.slice(0, 1)} />);
-    expect(screen.getByText('7–7 de 7')).toBeInTheDocument();
+    expect(screen.getByText('Mostrando 7 – 7 de 7 registros')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ir a la página siguiente' })).toBeDisabled();
   });
 

@@ -2,11 +2,10 @@ import DeleteOutline from '@mui/icons-material/DeleteOutlined';
 import EditOutlined from '@mui/icons-material/EditOutlined';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
-import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { DataTable, ErrorState, StatusChip, type ColumnDef } from '@shared/ui';
+import { normalizeText } from '@shared/lib';
+import { DataTable, ErrorState, StatusChip, type ColumnDef, type RowAction } from '@shared/ui';
 import type { PermissionItem } from '../types';
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -21,7 +20,14 @@ function buildColumns(items: readonly PermissionItem[]): ColumnDef<PermissionIte
       id: 'name',
       accessorKey: 'name',
       header: 'Permiso',
-      filter: { type: 'text', placeholder: 'Nombre o código' },
+      filter: {
+        type: 'text',
+        // Busca en el nombre y en el código técnico (`<módulo>.<acción>`).
+        filterFn: ({ row, filter }) => {
+          const term = normalizeText(String(filter.value ?? '').trim());
+          return normalizeText(`${row.name} ${row.code}`).includes(term);
+        },
+      },
       renderCell: ({ row }) => (
         <Box sx={{ minWidth: 0, py: 0.5 }}>
           <Stack direction="row" sx={{ alignItems: 'center', gap: 1 }}>
@@ -70,16 +76,21 @@ function buildColumns(items: readonly PermissionItem[]): ColumnDef<PermissionIte
         ],
       },
       renderCell: ({ row }) => (
-        <StatusChip label={row.isActive ? 'Activo' : 'Inactivo'} tone={row.isActive ? 'success' : 'neutral'} />
+        <StatusChip
+          label={row.isActive ? 'Activo' : 'Inactivo'}
+          tone={row.isActive ? 'success' : 'neutral'}
+          variant="soft"
+        />
       ),
     },
   ];
 }
 
-const deleteHint = (permission: PermissionItem) =>
+/** Motivo por el que un permiso no se puede eliminar; `undefined` si sí se puede. */
+const deleteBlocker = (permission: PermissionItem) =>
   permission.isSystem || permission.action === 'access'
     ? 'Los permisos de la plataforma y el acceso al módulo no se eliminan'
-    : `Eliminar ${permission.name}`;
+    : undefined;
 
 interface PermissionsTableProps {
   permissions?: PermissionItem[];
@@ -89,10 +100,35 @@ interface PermissionsTableProps {
   onRetry: () => void;
   onEdit?: (permission: PermissionItem) => void;
   onDelete?: (permission: PermissionItem) => void;
+  /** Alta de permiso; la página lo pasa solo con el permiso. */
+  onAdd?: () => void;
 }
 
-/** Catálogo de permisos (módulo + acción). Filtra y pagina en el cliente: son pocas decenas. */
-export function PermissionsTable({ permissions, onEdit, onDelete, ...table }: PermissionsTableProps) {
+/**
+ * Catálogo de permisos (módulo + acción). Filtra y pagina en el cliente: son pocas decenas. El
+ * módulo acompaña al nombre y tiene su propio filtro, para no perder el contexto de agrupación.
+ */
+export function PermissionsTable({ permissions, onEdit, onDelete, onAdd, ...table }: PermissionsTableProps) {
+  const actionsFor = (permission: PermissionItem): RowAction[] => {
+    const blocker = deleteBlocker(permission);
+    return [
+      ...(onEdit ? [{ label: 'Editar', icon: <EditOutlined fontSize="small" />, onClick: () => onEdit(permission) }] : []),
+      ...(onDelete
+        ? [
+            {
+              label: 'Eliminar',
+              icon: <DeleteOutline fontSize="small" />,
+              variant: 'destructive' as const,
+              disabled: blocker !== undefined,
+              tooltip: blocker,
+              // La confirmación la muestra la página.
+              onClick: () => onDelete(permission),
+            },
+          ]
+        : []),
+    ];
+  };
+
   return (
     <DataTable<PermissionItem>
       {...table}
@@ -101,44 +137,16 @@ export function PermissionsTable({ permissions, onEdit, onDelete, ...table }: Pe
       data={permissions}
       getRowId={(permission) => permission.id}
       getRowLabel={(permission) => `${permission.moduleName} › ${permission.name}`}
-      showFilterChips
-      defaultFiltersVisible
-      pageSize={25}
+      headerMode="smart"
+      onAdd={onAdd}
+      addLabel="Nuevo permiso"
+      rows={25}
       rowsPerPageOptions={[25, 50, 100]}
       emptyMessage="Aún no hay permisos"
       noResultsMessage="Ningún permiso coincide con los filtros"
       renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
-      rowActionsHeader="Acciones"
-      rowActions={
-        onEdit || onDelete
-          ? ({ row }) => (
-              <>
-                {onEdit && (
-                  <Tooltip title={`Editar ${row.name}`}>
-                    <IconButton size="small" aria-label={`Editar ${row.code}`} onClick={() => onEdit(row)}>
-                      <EditOutlined fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {onDelete && (
-                  <Tooltip title={deleteHint(row)}>
-                    <span>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        aria-label={`Eliminar ${row.code}`}
-                        disabled={row.isSystem || row.action === 'access'}
-                        onClick={() => onDelete(row)}
-                      >
-                        <DeleteOutline fontSize="small" />
-                      </IconButton>
-                    </span>
-                  </Tooltip>
-                )}
-              </>
-            )
-          : undefined
-      }
+      rowActionsHeader="Opciones"
+      getRowActions={onEdit || onDelete ? ({ row }) => actionsFor(row) : undefined}
     />
   );
 }

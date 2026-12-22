@@ -13,6 +13,7 @@ import { DataTable, applyRowChange, type ColumnDef, type DataTableRef } from '@s
 - [Ejemplo avanzado](#ejemplo-avanzado)
 - [Modo servidor](#modo-servidor)
 - [Actualizar filas](#actualizar-filas) · [React Query](#react-query)
+- [Toolbar, búsqueda y preferencias](#toolbar-búsqueda-y-preferencias) · [Encabezado inteligente y acciones fijas](#encabezado-inteligente-y-acciones-fijas)
 - [Rendimiento](#rendimiento) · [Limitaciones](#limitaciones-conocidas) · [Arquitectura](#arquitectura)
 
 ## Ejemplo básico
@@ -191,7 +192,6 @@ Solo `columns` es obligatoria. Además de las de la tabla anterior:
 | `error`, `errorMessage`, `onRetry` | — | Un `Error` muestra `errorMessage`, nunca su texto técnico; un `string` se muestra tal cual. |
 | `emptyMessage`, `noResultsMessage` | en español | Sin registros / sin coincidencias. |
 | `title`, `toolbarActions`, `enableToolbar` | — | El toolbar aparece solo si tiene contenido. |
-| `density` | `'normal'` | O `'compact'`, `'comfortable'`. |
 | `stickyHeader`, `maxHeight` | `false`, — | El encabezado fijo necesita un alto máximo; por defecto `70vh`. |
 | `ariaLabel`, `sx` | — | Nombre accesible y estilos del contenedor. |
 
@@ -508,6 +508,155 @@ export function setUserInPage(queryClient: QueryClient, params: TableQueryParams
 
 **¿Cuándo invalidar?** En modo servidor, siempre que el cambio pueda afectar un filtro, el orden o el total; crear y eliminar siempre lo hacen. Si el campo editado no participa en nada de eso, basta con el paso 3. Invalida `usersQueryKeys.lists()`, no `usersQueryKeys.all`, para no recargar los detalles.
 
+## Toolbar, búsqueda y preferencias
+
+Todo es opcional: una tabla con solo `columns` y `data` se ve igual que antes. La toolbar no ocupa espacio si nada la necesita.
+
+| Propiedad | Predeterminado | Descripción |
+|---|---|---|
+| `description` | — | Texto de apoyo bajo `title`. |
+| `enableSearch` | si hay `search` u `onSearchChange` | Buscador integrado. En móvil ocupa todo el ancho. |
+| `search`, `defaultSearch`, `onSearchChange` | `''` | Texto aplicado (tras el debounce). Cambiarlo vuelve a la primera página. |
+| `searchMode` | `filterMode` | `client` busca en el texto formateado de las columnas `searchable` (por defecto, las que tienen accessor) sin distinguir mayúsculas ni acentos. `server` solo notifica. |
+| `searchPlaceholder`, `searchDebounceMs` | `'Buscar'`, `350` | |
+| `filterPlacement` | `'header'` | Ubicación por defecto de los filtros: `header`, `toolbar` (rápidos) o `panel` (avanzados). Cada columna lo sobrescribe con `filterPlacement`. Un filtro aparece en un solo lugar. Debajo de `md`, los de `toolbar` y `panel` pasan a un cajón «Filtros». |
+| `showFilterChips` | `false` | Chips «Campo: valor» por filtro y por búsqueda, con «Limpiar todos». |
+| `density`, `defaultDensity`, `onDensityChange` | `'normal'` | Filas de 44 (`compact`), 52 (`normal`, «Estándar») o 64 px (`comfortable`) como mínimo. |
+| `enableDensitySelector` | `false` | El usuario elige la densidad desde la toolbar. Con `density` controlada, acompáñala de `onDensityChange`. |
+| `tableId`, `persistPreferences` | —, `false` | Guarda en `localStorage` (`alexia:data-table:<tableId>`) solo la densidad y las columnas visibles. `{ density: false }` o `{ columns: false }` limitan qué se guarda. Lo guardado se valida al leerlo. |
+| `enableColumnVisibility` | `false` | Menú de columnas con «Restablecer columnas». `hideable: false` impide ocultar una. |
+| `onExport`, `exportFormats` | — | Botón «Exportar». La tabla no genera archivos: entrega filas, columnas visibles y la consulta aplicada (`scope: 'page'` en modo servidor: exporta desde el backend). |
+| `getRowActions` | — | Menú de tres puntos por fila a partir de `RowAction[]`. `rowActions` sigue disponible para contenido propio. |
+| `getRowState` | — | Progreso por fila (`DataTableRowState`): barra en el borde inferior, `aria-busy` y, con `disabled`, selección, clic y menú bloqueados en esa fila. |
+| `emptyDescription`, `emptyAction` | — | Texto y acción del estado sin registros. |
+
+`renderCell` recibe además `density` y `rowState`. `RowAction` admite `id`, `visible`, `tooltip`, `variant: 'destructive'` (se separa y se pinta como error) y `confirm` (diálogo antes de ejecutar). Componentes de apoyo: `StatusChip` (estados, delineado, con icono), `TagChip`/`TagList` (categorías y roles, rellenos, sin icono) y `EntityIdentity` (avatar o iniciales, título y subtítulo).
+
+### Ejemplo básico (lo mínimo)
+
+```tsx
+<DataTable columns={columns} data={rows} />
+```
+
+### Ejemplo avanzado (cliente)
+
+```tsx
+const columns: ColumnDef<Product>[] = [
+  { id: 'name', accessorKey: 'name', header: 'Producto', sortable: true, hideable: false,
+    renderCell: ({ row, density }) => (
+      <EntityIdentity title={row.name} subtitle={row.sku} size={density === 'compact' ? 'small' : 'medium'} />
+    ) },
+  { id: 'category', accessorKey: 'category', header: 'Categoría', filterPlacement: 'toolbar',
+    filter: { type: 'select', options: categoryOptions } },
+  { id: 'price', accessorKey: 'price', header: 'Precio', align: 'right', filterPlacement: 'panel',
+    filter: { type: 'numberRange' } },
+  { id: 'createdAt', accessorKey: 'createdAt', header: 'Alta', filterPlacement: 'panel',
+    filter: { type: 'dateRange' } },
+];
+
+<DataTable
+  columns={columns}
+  data={products}
+  title="Productos"
+  description="Catálogo vigente"
+  enableSearch
+  showFilterChips
+  enableDensitySelector
+  enableColumnVisibility
+  tableId="catalog.products"
+  persistPreferences
+  onExport={({ rows, columns }) => downloadCsv(rows, columns)}
+  getRowLabel={(row) => row.name}
+  getRowActions={({ row }) => [
+    { id: 'edit', label: 'Editar', icon: <EditOutlined fontSize="small" />, visible: can('products:update'), onClick: () => edit(row) },
+    { id: 'delete', label: 'Eliminar', variant: 'destructive', visible: can('products:delete'),
+      confirm: { title: 'Eliminar producto', message: `${row.name} dejará de estar disponible.` },
+      onClick: () => remove(row.id) },
+  ]}
+/>
+```
+
+### Ejemplo remoto (servidor, React Query)
+
+El estado de la consulta vive en la página; la tabla solo notifica. No hay estado duplicado.
+
+```tsx
+const [query, setQuery] = useState<TableQueryParams & { search: string }>({
+  page: 0, pageSize: 25, filters: [], sorting: [], search: '',
+});
+const { data, isLoading, isFetching, error, refetch } = useProducts(query); // placeholderData: keepPreviousData
+
+<DataTable
+  columns={columns}
+  data={data?.items}
+  totalRows={data?.total}
+  paginationMode="server" filterMode="server" sortingMode="server"
+  page={query.page} onPageChange={(page) => setQuery((q) => ({ ...q, page }))}
+  pageSize={query.pageSize} onPageSizeChange={(pageSize) => setQuery((q) => ({ ...q, pageSize }))}
+  filters={query.filters} onFiltersChange={(filters) => setQuery((q) => ({ ...q, filters }))}
+  sorting={query.sorting} onSortingChange={(sorting) => setQuery((q) => ({ ...q, sorting }))}
+  search={query.search} onSearchChange={(search) => setQuery((q) => ({ ...q, search }))}
+  loading={isLoading} refreshing={isFetching} error={error} onRetry={() => void refetch()}
+/>
+```
+
+Al cambiar filtros, búsqueda u orden la tabla llama a `onPageChange(0)`. En modo servidor nunca filtra ni busca sobre la página recibida.
+
+### Ejemplo de progreso por fila
+
+La fuente puede ser cualquiera (estado local, React Query, Zustand): la tabla no importa stores, solo llama a `getRowState`.
+
+```tsx
+const sync = useSyncProduct(); // useMutation
+const progress = useUploadProgress(); // p. ej. Record<RowId, number> en un store del módulo
+
+<DataTable
+  columns={columns}
+  data={products}
+  getRowState={(row, rowId) => {
+    if (sync.isPending && sync.variables === rowId) return { pending: true, label: 'Sincronizando', disabled: true };
+    const value = progress[rowId];
+    return value === undefined ? undefined : { pending: true, progress: value, label: 'Subiendo imagen' };
+  }}
+/>
+```
+
+Solo esa fila muestra la barra (`role="progressbar"` con `aria-valuenow` si hay porcentaje); el resto de la tabla sigue usable. Con `renderRow` propio, agrega `position: 'relative'` al `TableRow` para que la barra quede en su borde.
+
+## Encabezado inteligente y acciones fijas
+
+Siempre hay **una sola fila de encabezado**.
+
+| Prop | Por defecto | Qué hace |
+| --- | --- | --- |
+| `headerMode` | `'default'` | `'default'`: títulos con orden; los filtros de encabezado van al panel que abre la toolbar. `'smart'`: el título de cada columna con filtro **es** el filtro (el nombre funciona como placeholder y sigue siendo el nombre accesible). Texto, número, select, booleano y multiselección se editan en la celda; rangos, fechas y filtros propios, en una ventana anclada. Con valor: velo del primario y botón × para quitarlo. El orden aparece como botón discreto. Con `renderHeader` se usa `'default'`. |
+| `onAdd` / `addLabel` | — / «Agregar» | Botón «+» a la izquierda de la toolbar. Pásalo solo si hay permiso. |
+| `addActions` | — | Varias formas de crear (p. ej. «Agregar integrante» y «Nueva persona»): el «+» abre un menú. Cada acción admite `disabled` y `disabledReason`. Tiene prioridad sobre `onAdd`. |
+| `stickyRowActions` | `true` | La columna de acciones queda fija a la derecha (`position: sticky`), con sombra lateral solo cuando hay contenido oculto detrás. |
+
+La toolbar muestra además:
+
+- **Limpiar filtros** (papelera), con una insignia que cuenta las columnas filtradas. Se deshabilita si no hay filtros. Borra solo los filtros de columna y vuelve a la página 1; conserva búsqueda, orden y columnas.
+- **Exportar** con el icono de Excel cuando los formatos son `xlsx`. El icono es `ExcelIcon`, exportado por `@shared/ui`.
+- **Configurar columnas**: un solo menú con columnas y, si `enableDensitySelector`, la densidad.
+
+Cuando el API recibe una búsqueda general (`search`) por varios campos, pon un filtro `text` en la columna principal y sepáralo en la página con `extractSearchFilter(filters, columnId)`: la búsqueda conserva su alcance y vive en el encabezado.
+
+Con `getRowActions`, el menú de cada fila usa un botón delineado con icono de lista (`RowActionsMenu trigger="list"`).
+
+El pie muestra «Mostrando a – b de N registros», «Filas por página» y la navegación por número, con la página actual resaltada.
+
+```tsx
+<DataTable
+  headerMode="smart"
+  onAdd={can('users:create') ? openCreate : undefined}
+  addLabel="Nuevo usuario"
+  rowActionsHeader="Opciones"
+  getRowActions={({ row }) => actionsFor(row)}
+  {...rest}
+/>
+```
+
 ## Rendimiento
 
 - Declara `columns` fuera del componente y mantén estable la referencia de `data`.
@@ -522,6 +671,9 @@ export function setUserInPage(queryClient: QueryClient, params: TableQueryParams
 - Si ninguna columna visible tiene filtro, el botón para mostrarlos desaparece; los filtros aplicados se siguen viendo con `showFilterChips`.
 - Las columnas fijas ocupan ancho permanente: en móvil, fija como máximo una columna angosta.
 - Los campos de fecha son nativos: su formato depende del idioma del navegador.
+- Sin vista de tarjetas en móvil: la tabla se desplaza en horizontal dentro de su contenedor y las columnas con `hideBelow` se ocultan.
+- La búsqueda local recorre todas las filas en cada cambio; con muchos registros usa modo servidor.
+- `getRowState` se evalúa en cada render: devuelve `undefined` para las filas sin proceso.
 - Los textos están en español. Se personalizan los mensajes de estado; el resto, con los slots.
 
 ## Arquitectura

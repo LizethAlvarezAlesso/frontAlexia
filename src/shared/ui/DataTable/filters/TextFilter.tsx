@@ -5,7 +5,7 @@ import { FilterTextField } from './FilterTextField';
 
 const isSameText = (a: string, b: string) => a.trim() === b.trim();
 
-export function TextFilter<T>({ config, label, value, onChange }: FilterControlProps<TextFilterConfig<T>>) {
+export function TextFilter<T>({ config, label, value, onChange, placeholder }: FilterControlProps<TextFilterConfig<T>>) {
   const { draft, setDraft, commit } = useDebouncedDraft({
     value: value === undefined ? '' : String(value),
     onCommit: onChange,
@@ -17,7 +17,7 @@ export function TextFilter<T>({ config, label, value, onChange }: FilterControlP
     <FilterTextField
       label={label}
       value={draft}
-      placeholder={config.placeholder ?? 'Buscar…'}
+      placeholder={placeholder ?? config.placeholder ?? 'Buscar…'}
       onChange={setDraft}
       onClear={() => commit('')}
       onSubmit={() => commit(draft)}

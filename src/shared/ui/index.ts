@@ -6,9 +6,12 @@ export { ModulePageLayout, type ModulePageLayoutProps } from './ModulePageLayout
 export { Breadcrumbs, type BreadcrumbItem } from './Breadcrumbs/Breadcrumbs';
 export { StatCard, type StatCardProps, type TrendDirection } from './StatCard/StatCard';
 export { StatusChip, type StatusChipProps, type StatusTone } from './StatusChip/StatusChip';
+export { TagChip, TagList, type TagChipProps, type TagListProps } from './TagChip/TagChip';
+export { EntityIdentity, type EntityIdentityProps } from './EntityIdentity/EntityIdentity';
+export { ExcelIcon } from './icons/ExcelIcon';
 export { DemoDataChip } from './DemoDataChip/DemoDataChip';
 export { CheckboxTree, type CheckboxTreeProps, type CheckboxTreeNode } from './CheckboxTree';
-export { RowActionsMenu, type RowAction } from './RowActionsMenu/RowActionsMenu';
+export { RowActionsMenu, type RowAction, type RowActionConfirmation } from './RowActionsMenu/RowActionsMenu';
 export { ConfirmDialog } from './ConfirmDialog/ConfirmDialog';
 export {
   EntityDetailHeader,

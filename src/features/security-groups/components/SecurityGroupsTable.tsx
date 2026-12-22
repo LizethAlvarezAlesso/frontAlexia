@@ -10,7 +10,6 @@ import { formatDate } from '@shared/lib';
 import {
   DataTable,
   ErrorState,
-  RowActionsMenu,
   StatusChip,
   type ColumnDef,
   type DataTableProps,
@@ -32,6 +31,8 @@ const columns: ColumnDef<SecurityGroup>[] = [
     accessorKey: 'name',
     header: 'Nombre',
     sortable: true,
+    // El backend busca por nombre o código: la página envía este filtro como `search`.
+    filter: { type: 'text' },
     renderCell: ({ row }) => (
       <Box sx={{ minWidth: 0, py: 0.5 }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
@@ -67,7 +68,7 @@ const columns: ColumnDef<SecurityGroup>[] = [
     header: 'Estado',
     sortable: true,
     filter: { type: 'select', options: statusOptions },
-    renderCell: ({ row }) => <StatusChip {...GROUP_STATUSES[row.isActive ? 'active' : 'inactive']} />,
+    renderCell: ({ row }) => <StatusChip {...GROUP_STATUSES[row.isActive ? 'active' : 'inactive']} variant="soft" />,
   },
   {
     id: 'createdAt',
@@ -98,6 +99,8 @@ interface SecurityGroupsTableProps extends ControlledTableProps {
   onOpen: (group: SecurityGroup, tab?: 'members') => void;
   onEdit: (group: SecurityGroup) => void;
   onToggleStatus: (group: SecurityGroup) => void;
+  /** Alta de grupo; la página lo pasa solo con el permiso. */
+  onAdd?: () => void;
 }
 
 /**
@@ -111,6 +114,7 @@ export function SecurityGroupsTable({
   onOpen,
   onEdit,
   onToggleStatus,
+  onAdd,
   ...table
 }: SecurityGroupsTableProps) {
   const actionsFor = (group: SecurityGroup): RowAction[] => [
@@ -127,7 +131,7 @@ export function SecurityGroupsTable({
             ? {
                 label: 'Desactivar',
                 icon: <BlockOutlined fontSize="small" />,
-                destructive: true,
+                variant: 'destructive' as const,
                 onClick: () => onToggleStatus(group),
               }
             : { label: 'Activar', icon: <CheckCircleOutline fontSize="small" />, onClick: () => onToggleStatus(group) },
@@ -155,13 +159,15 @@ export function SecurityGroupsTable({
       paginationMode="server"
       filterMode="server"
       sortingMode="server"
-      showFilterChips
+      headerMode="smart"
+      onAdd={onAdd}
+      addLabel="Nuevo grupo de seguridad"
       rowsPerPageOptions={[10, 25, 50]}
       onRowClick={(group) => onOpen(group)}
       emptyMessage={isFiltered ? 'Ningún grupo coincide con la búsqueda o los filtros' : 'Aún no hay grupos de seguridad'}
       renderErrorState={({ error, onRetry }) => <ErrorState error={error} onRetry={onRetry} />}
-      rowActionsHeader="Acciones"
-      rowActions={({ row }) => <RowActionsMenu label={row.name} actions={actionsFor(row)} />}
+      rowActionsHeader="Opciones"
+      getRowActions={({ row }) => actionsFor(row)}
     />
   );
 }

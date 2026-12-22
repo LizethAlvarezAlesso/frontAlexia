@@ -91,7 +91,7 @@ export default function SecurityGroupDetailPage() {
         description={current.description}
         identifier={current.code}
         icon={<GppGoodOutlined />}
-        status={<StatusChip {...GROUP_STATUSES[current.isActive ? 'active' : 'inactive']} />}
+        status={<StatusChip {...GROUP_STATUSES[current.isActive ? 'active' : 'inactive']} variant="soft" />}
         actions={
           <>
             {back}

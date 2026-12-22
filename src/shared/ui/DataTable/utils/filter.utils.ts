@@ -244,3 +244,19 @@ export function formatFilterValue<T>(filter: TableFilter, config: ColumnFilterCo
   }
   return `${OPERATOR_PREFIX[operator] ?? ''}${labelOf(value)}`;
 }
+
+/**
+ * Separa el filtro de texto de una columna que el API recibe como búsqueda general (`search`) del
+ * resto de filtros. Así una búsqueda por varios campos (nombre o código, nombre o correo…) vive en
+ * el encabezado de su columna sin perder alcance ni duplicar estado.
+ */
+export function extractSearchFilter(
+  filters: readonly TableFilter[],
+  columnId: string,
+): { search: string; filters: TableFilter[] } {
+  const value = filters.find((filter) => filter.columnId === columnId)?.value;
+  return {
+    search: typeof value === 'string' ? value : '',
+    filters: filters.filter((filter) => filter.columnId !== columnId),
+  };
+}

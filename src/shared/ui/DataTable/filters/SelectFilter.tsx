@@ -7,7 +7,7 @@ import { FILTER_FIELD_SX, FilterClearButton } from './FilterTextField';
 type SelectConfig = Pick<SelectFilterConfig<unknown>, 'options' | 'placeholder'>;
 
 /** Trabaja con texto en el DOM y devuelve el valor original (número o booleano) de la opción. */
-export function SelectFilter({ config, label, value, onChange }: FilterControlProps<SelectConfig>) {
+export function SelectFilter({ config, label, value, onChange, placeholder }: FilterControlProps<SelectConfig>) {
   const selected = config.options.find((option) => String(option.value) === String(value));
 
   return (
@@ -23,7 +23,14 @@ export function SelectFilter({ config, label, value, onChange }: FilterControlPr
         input: {
           endAdornment: selected && <FilterClearButton label={label} onClear={() => onChange(undefined)} />,
         },
-        select: { displayEmpty: true },
+        select: {
+          displayEmpty: true,
+          // Sin valor muestra el `placeholder` (p. ej. el nombre de la columna); la lista conserva «Todos».
+          renderValue: (selectedKey) =>
+            selectedKey === ''
+              ? (placeholder ?? config.placeholder ?? 'Todos')
+              : (config.options.find((option) => String(option.value) === selectedKey)?.label ?? ''),
+        },
       }}
     >
       <MenuItem dense value="">

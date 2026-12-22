@@ -1,10 +1,8 @@
 import { useState } from 'react';
-import AddIcon from '@mui/icons-material/Add';
-import Button from '@mui/material/Button';
 import { useNavigate } from 'react-router';
-import { CanAccess } from '@features/auth';
-import { useDebounce, useDisclosure } from '@shared/hooks';
-import { ModulePageLayout, SearchField, useNotify, type TableFilter, type TableSort } from '@shared/ui';
+import { usePermissions } from '@features/auth';
+import { useDisclosure } from '@shared/hooks';
+import { extractSearchFilter, ModulePageLayout, useNotify, type TableFilter, type TableSort } from '@shared/ui';
 import { GroupFormDialog } from '../components/GroupFormDialog';
 import { GroupStatusDialog } from '../components/GroupStatusDialog';
 import { SecurityGroupsTable } from '../components/SecurityGroupsTable';
@@ -25,12 +23,13 @@ export default function SecurityGroupsPage() {
   const [pageSize, setPageSize] = useState(10);
   const [filters, setFilters] = useState<TableFilter[]>([]);
   const [sorting, setSorting] = useState<TableSort[]>([]);
-  const [search, setSearch] = useState('');
-  const debouncedSearch = useDebounce(search);
+  // El filtro de la columna Nombre busca por nombre o código (`search` del API).
+  const { search, filters: apiFilters } = extractSearchFilter(filters, 'name');
+  const { can } = usePermissions();
   const formDialog = useDisclosure<SecurityGroup>();
   const [statusFor, setStatusFor] = useState<SecurityGroup>();
 
-  const groups = useSecurityGroups({ page, pageSize, filters, sorting, search: debouncedSearch });
+  const groups = useSecurityGroups({ page, pageSize, filters: apiFilters, sorting, search });
   const createGroup = useCreateGroup();
   const updateGroup = useUpdateGroup();
 
@@ -93,23 +92,6 @@ export default function SecurityGroupsPage() {
     <ModulePageLayout
       title="Grupos de seguridad"
       description="Delimitan qué roles y permisos puede asignar un administrador delegado y a quién."
-      actions={
-        <CanAccess permission={SECURITY_GROUP_PERMISSIONS.manage}>
-          <Button startIcon={<AddIcon />} onClick={() => formDialog.open()}>
-            Nuevo grupo
-          </Button>
-        </CanAccess>
-      }
-      filters={
-        <SearchField
-          value={search}
-          onChange={(value) => {
-            setSearch(value);
-            setPage(0);
-          }}
-          placeholder="Buscar por nombre o código"
-        />
-      }
     >
       <SecurityGroupsTable
         groups={groups.data?.items}
@@ -121,7 +103,7 @@ export default function SecurityGroupsPage() {
         loading={groups.isLoading}
         refreshing={groups.isFetching}
         error={groups.error}
-        isFiltered={debouncedSearch.trim() !== '' || filters.length > 0}
+        isFiltered={filters.length > 0}
         onRetry={() => void groups.refetch()}
         onPageChange={setPage}
         onPageSizeChange={setPageSize}
@@ -133,6 +115,8 @@ export default function SecurityGroupsPage() {
         onOpen={openGroup}
         onEdit={formDialog.open}
         onToggleStatus={setStatusFor}
+        // Ocultar el botón no es seguridad: el backend vuelve a autorizar el alta.
+        onAdd={can(SECURITY_GROUP_PERMISSIONS.manage) ? () => formDialog.open() : undefined}
       />
 
       <GroupFormDialog
