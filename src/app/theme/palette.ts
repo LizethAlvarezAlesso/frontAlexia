@@ -21,7 +21,7 @@ function withAlpha(hex: string, alpha: number): string {
 /**
  * Tokens del menú lateral de una paleta. Iguales en claro y oscuro: el menú siempre es oscuro.
  * Contraste en el peor caso (fondo + brillos de `TechBackdrop` en intensidad `subtle`), WCAG 2.2 AA:
- * secundario ≥ 5.2:1, deshabilitado ≥ 4.5:1, activo (blanco sobre el primario claro) ≥ 5.1:1.
+ * secundario ≥ 5.2:1, deshabilitado ≥ 4.5:1, activo (blanco sobre `sidebarActive` o el primario claro) ≥ 5.1:1.
  */
 export function createSidebarTokens(definition: ThemePaletteDefinition): SidebarTokens {
   return {
@@ -30,12 +30,12 @@ export function createSidebarTokens(definition: ThemePaletteDefinition): Sidebar
     text: onDarkText.primary,
     textSecondary: onDarkText.secondary,
     icon: onDarkText.secondary,
-    activeBackground: definition.light.primary,
+    activeBackground: definition.sidebarActive ?? definition.light.primary,
     activeText: '#FFFFFF',
     activeIcon: '#FFFFFF',
     hoverBackground: 'rgba(255, 255, 255, 0.08)',
     divider: 'rgba(255, 255, 255, 0.08)',
-    // Más claro que `onDarkText.muted`: ≥ 4.5:1 aun bajo los brillos del fondo tecnológico.
+    // ≥ 4.5:1 aun bajo los brillos del fondo tecnológico.
     disabledText: '#A9B0CA',
     // Primario del modo oscuro: claro, visible sobre la superficie del menú.
     focusRing: definition.dark.primary,
@@ -43,7 +43,7 @@ export function createSidebarTokens(definition: ThemePaletteDefinition): Sidebar
 }
 
 /**
- * Fondo de marca de una paleta. Alexia conserva exactamente los valores originales (identidad del
+ * Fondo de marca de una paleta. Alexia usa los valores de marca de `alexiaTokens` (identidad del
  * login); las demás repiten la misma composición con su fondo oscuro y sus primarios.
  */
 export function createBrandSurfaceTokens(definition: ThemePaletteDefinition): BrandSurfaceTokens {

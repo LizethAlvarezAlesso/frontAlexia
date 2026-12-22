@@ -38,6 +38,7 @@ self.addEventListener('push', (event) => {
         tag: message.id === null ? undefined : `alexia-notification-${message.id}`,
         data: { notificationId: message.id },
         lang: 'es',
+        icon: '/favicon.png',
       });
     })(),
   );

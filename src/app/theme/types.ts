@@ -35,6 +35,8 @@ export interface ThemePaletteDefinition {
   name: string;
   /** Menú lateral: siempre oscuro, en ambos modos. */
   sidebar: string;
+  /** Fondo del elemento activo del menú, cuando el primario claro no se distingue del menú. */
+  sidebarActive?: string;
   light: SchemeColors;
   dark: SchemeColors;
 }

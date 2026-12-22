@@ -25,7 +25,8 @@ export function AuthBrandPanel({ variant, compact = false }: AuthBrandPanelProps
         height: '100%',
         display: 'flex',
         flexDirection: 'column',
-        gap: compact ? 3 : 0,
+        // Separación ≥ área de protección del logotipo (28 px a 120 px de ancho).
+        gap: compact ? 3.5 : 0,
         color: theme.alexia.onDarkText.primary,
         background: (theme.vars ?? theme).palette.brandSurface.background,
         px: compact ? 4 : { md: 5, lg: 8 },
@@ -34,7 +35,8 @@ export function AuthBrandPanel({ variant, compact = false }: AuthBrandPanelProps
     >
       <TechBackdrop simplified={compact} />
 
-      <AlexiaLogo tone="onDark" size={compact ? 'sm' : 'md'} />
+      {/* El relleno del panel ya es el área de protección: no se aplica dos veces. */}
+      <AlexiaLogo tone="onDark" size={compact ? 'sm' : 'md'} withClearSpace={false} sx={{ alignSelf: 'flex-start' }} />
 
       <Box
         key={variant}

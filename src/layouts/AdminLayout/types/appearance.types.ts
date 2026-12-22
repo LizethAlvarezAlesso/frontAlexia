@@ -12,6 +12,8 @@ export interface AppearancePaletteOption<P extends string = string> {
   id: P;
   name: string;
   sidebar: string;
+  /** Elemento activo del menú, si no es el primario del modo claro. */
+  sidebarActive?: string;
   light: AppearanceSchemeSwatch;
   dark: AppearanceSchemeSwatch;
 }

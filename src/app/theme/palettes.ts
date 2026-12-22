@@ -16,22 +16,27 @@ export const THEME_PALETTES: Record<ThemePaletteId, ThemePaletteDefinition> = {
   alexia: {
     id: 'alexia',
     name: 'Alexia',
-    sidebar: '#0D1226',
+    // Colores corporativos: azul principal #0E3B57 y gris principal #B4B4B4 (manual de marca).
+    // El menú usa el azul principal más oscuro para que el primario y el activo se distingan de él.
+    sidebar: '#082536',
+    // El azul principal se confundiría con el menú: activo un tono más claro (blanco encima 5.1:1).
+    sidebarActive: '#3F7491',
     light: {
-      primary: '#6945F5',
+      primary: '#0E3B57',
       primaryContrastText: ON_LIGHT,
-      secondary: '#A78BFA',
-      secondaryContrastText: '#1E1B4B',
-      background: '#F6F5FC',
+      // El gris corporativo no llega a 4.5:1 sobre fondos claros: solo superficies y acentos, no texto.
+      secondary: '#B4B4B4',
+      secondaryContrastText: '#172B3A',
+      background: '#F4F7F9',
       paper: '#FFFFFF',
     },
     dark: {
-      primary: '#A78BFA',
-      primaryContrastText: '#0D1226',
-      secondary: '#C4B5FD',
-      secondaryContrastText: '#0D1226',
-      background: '#151526',
-      paper: '#1E1E36',
+      primary: '#8DBBD5',
+      primaryContrastText: '#0D1720',
+      secondary: '#B4B4B4',
+      secondaryContrastText: '#0D1720',
+      background: '#0D1720',
+      paper: '#172632',
     },
   },
   'corporate-blue': {

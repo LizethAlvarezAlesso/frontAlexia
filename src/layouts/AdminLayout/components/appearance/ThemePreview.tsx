@@ -36,7 +36,7 @@ export function ThemePreview({ palette, mode, size = 'md' }: ThemePreviewProps) 
       }}
     >
       <Box sx={{ bgcolor: palette.sidebar, p: 0.75, display: 'grid', alignContent: 'start', gap: 0.5 }}>
-        <Box sx={{ height: 6, borderRadius: 1, bgcolor: palette.light.primary }} />
+        <Box sx={{ height: 6, borderRadius: 1, bgcolor: palette.sidebarActive ?? palette.light.primary }} />
         <Box sx={{ height: 4, width: '70%', borderRadius: 1, bgcolor: 'rgba(196, 201, 222, 0.35)' }} />
         <Box sx={{ height: 4, width: '80%', borderRadius: 1, bgcolor: 'rgba(196, 201, 222, 0.35)' }} />
       </Box>

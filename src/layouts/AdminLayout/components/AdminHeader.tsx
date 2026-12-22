@@ -84,8 +84,9 @@ export function AdminHeader({
         </IconButton>
       </Tooltip>
 
+      {/* El logotipo completo y su área de protección no caben en el encabezado móvil: isotipo. */}
       <Box sx={{ display: { xs: 'flex', sm: 'none' } }}>
-        <AlexiaLogo size="sm" />
+        <AlexiaLogo size={32} showWordmark={false} />
       </Box>
       <Box sx={{ display: { xs: 'none', sm: 'block' }, minWidth: 0 }}>
         <Breadcrumbs items={breadcrumbs} />

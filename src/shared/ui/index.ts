@@ -40,4 +40,4 @@ export { PageSkeleton } from './feedback/PageSkeleton';
 export { ErrorAlert, type ErrorAlertProps } from './feedback/ErrorAlert';
 export { ResultState, type ResultStateProps, type ResultStatus } from './feedback/ResultState';
 export { TechBackdrop, type TechBackdropProps } from './branding/TechBackdrop';
-export { AlexiaLogo, type AlexiaLogoProps } from './branding/AlexiaLogo';
+export { AlexiaLogo, alexiaLogoFootprintHeight, ALEXIA_LOGO_MIN_WIDTH, type AlexiaLogoProps } from './branding/AlexiaLogo';

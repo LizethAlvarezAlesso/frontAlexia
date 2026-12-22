@@ -58,7 +58,8 @@ export function AuthLayout() {
         <AuthBrandPanel variant={brandVariant} compact />
       </Box>
 
-      <Box component="header" sx={{ display: { xs: 'flex', sm: 'none' }, px: 'clamp(16px, 6vw, 24px)', pt: 3 }}>
+      {/* Sin relleno propio: el logotipo ya reserva su área de protección. */}
+      <Box component="header" sx={{ display: { xs: 'flex', sm: 'none' } }}>
         <AlexiaLogo size="sm" />
       </Box>
 

@@ -47,7 +47,7 @@ React Hook Form con Zod. El esquema define las reglas y los tipos (`z.infer`).
 ## Diseño
 
 - Los valores visuales están en `shared/theme/tokens.ts` y llegan por el Theme. Los estilos globales de MUI van en `app/theme/components.ts`.
-- Identidad: azul marino oscuro, acentos violetas, superficies blancas y estilo sobrio.
+- Identidad: azul principal `#0E3B57` y gris principal `#B4B4B4` (manual de marca), superficies blancas y estilo sobrio. El logotipo (`AlexiaLogo`) conserva sus colores con cualquier paleta.
 
 ## Accesibilidad
 

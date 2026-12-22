@@ -3,7 +3,7 @@ import Drawer from '@mui/material/Drawer';
 import Link from '@mui/material/Link';
 import type { Theme } from '@mui/material/styles';
 import { Link as RouterLink } from 'react-router';
-import { AlexiaLogo, TechBackdrop } from '@shared/ui';
+import { AlexiaLogo, alexiaLogoFootprintHeight, TechBackdrop } from '@shared/ui';
 import type { NavigationSection } from '../types/navigation.types';
 import { SidebarExpansionContext, useSidebarExpansionState } from '../hooks/useSidebarExpansion';
 import { SidebarNavGroup } from './SidebarNavGroup';
@@ -31,6 +31,12 @@ const surfaceStyles = (theme: Theme) => {
  * Ondas en la franja inferior y fondo a media intensidad: el menú es una superficie de trabajo y el
  * texto debe mantener contraste AA aun con los brillos que se desplazan.
  */
+/**
+ * Alto del área del logotipo: el completo (120 px, tamaño mínimo) con su área de protección. Es el
+ * mismo plegado y desplegado para que el menú no salte al cambiar de estado.
+ */
+const LOGO_AREA_HEIGHT = alexiaLogoFootprintHeight();
+
 const SIDEBAR_WAVE_AREA = { top: '78%', height: '16%' };
 
 interface SidebarContentProps {
@@ -45,16 +51,17 @@ function SidebarContent({ sections, isCollapsed, onNavigate }: SidebarContentPro
   return (
     <SidebarExpansionContext value={expansion}>
       <Box
-        sx={(theme) => ({
+        sx={{
           display: 'flex',
           alignItems: 'center',
           flexShrink: 0,
-          height: theme.alexia.layout.headerHeight,
-          pl: 2.5,
-        })}
+          height: LOGO_AREA_HEIGHT,
+          // El logotipo completo trae su área de protección; el isotipo se alinea con los íconos.
+          pl: isCollapsed ? 2.5 : 0,
+        }}
       >
-        <Link component={RouterLink} to="/dashboard" onClick={onNavigate} aria-label="Alexia, ir al inicio" sx={{ py: 0.75 }}>
-          <AlexiaLogo tone="onDark" size={32} showWordmark={!isCollapsed} />
+        <Link component={RouterLink} to="/dashboard" onClick={onNavigate} aria-label="Alexia, ir al inicio" sx={{ display: 'flex' }}>
+          {isCollapsed ? <AlexiaLogo size={32} showWordmark={false} /> : <AlexiaLogo tone="onDark" size="sm" />}
         </Link>
       </Box>
       <Box
