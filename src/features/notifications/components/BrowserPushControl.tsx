@@ -5,6 +5,7 @@ import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Typography from '@mui/material/Typography';
 import type { BrowserPushStatus } from '../hooks/useBrowserPush';
+import { glassDivider } from './notificationPanel.styles';
 
 interface BrowserPushControlProps {
   status: BrowserPushStatus;
@@ -14,32 +15,42 @@ interface BrowserPushControlProps {
   onTurnOff: () => void;
 }
 
-const DESCRIPTION: Record<Exclude<BrowserPushStatus, 'unavailable'>, string> = {
-  on: 'Recibirás avisos aunque Alexia no esté abierta, mientras tu sesión siga activa.',
-  off: 'Actívalos para recibir avisos aunque Alexia no esté abierta.',
-  blocked: 'Bloqueaste los avisos de este sitio. Puedes permitirlos desde la configuración del navegador.',
+const DESCRIPTION: Record<BrowserPushStatus, string> = {
+  checking: 'Recibe avisos fuera de Alexia.',
+  on: 'Recibe avisos fuera de Alexia.',
+  off: 'Recibe avisos fuera de Alexia.',
+  prompt: 'Recibe avisos fuera de Alexia. El navegador te pedirá permiso.',
+  blocked: 'Bloqueados en este navegador. Permítelos desde la configuración del sitio.',
+  unsupported: 'Este navegador no admite avisos.',
+  unconfigured: 'Servicio no disponible por ahora.',
 };
 
-/** Encender o apagar los avisos del sistema en este navegador (la bandeja no cambia). */
+/** Solo estos estados permiten usar el interruptor. */
+const SWITCHABLE: ReadonlySet<BrowserPushStatus> = new Set(['on', 'off', 'prompt']);
+
+/**
+ * Avisos del sistema en este navegador. No pide permiso por sí solo: solo al activar el
+ * interruptor. La bandeja funciona igual con o sin avisos.
+ */
 export function BrowserPushControl({ status, pending, failed, onTurnOn, onTurnOff }: BrowserPushControlProps) {
   const labelId = useId();
   const descriptionId = useId();
-  if (status === 'unavailable') return null;
   const on = status === 'on';
   const Icon = on ? NotificationsActiveOutlined : NotificationsOffOutlined;
 
   return (
     <Stack
       direction="row"
-      sx={{ alignItems: 'flex-start', gap: 1.5, px: 2, py: 1.25, borderBottom: 1, borderColor: 'divider' }}
+      aria-busy={pending || status === 'checking'}
+      sx={(theme) => ({ flexShrink: 0, alignItems: 'center', gap: 1.5, px: 2, py: 1.25, borderTop: glassDivider(theme) })}
     >
-      <Icon fontSize="small" sx={{ mt: 0.25, color: on ? 'primary.main' : 'text.secondary' }} aria-hidden />
+      <Icon fontSize="small" aria-hidden sx={{ color: on ? 'primary.main' : 'text.secondary' }} />
       <Stack sx={{ flex: 1, minWidth: 0 }}>
         <Typography id={labelId} variant="body2" sx={{ fontWeight: 600 }}>
-          Avisos en este navegador
+          Avisos del navegador
         </Typography>
         <Typography id={descriptionId} variant="caption" sx={{ color: 'text.secondary' }}>
-          {DESCRIPTION[status]}
+          {pending ? 'Actualizando…' : DESCRIPTION[status]}
         </Typography>
         {failed && (
           <Typography variant="caption" role="alert" sx={{ color: 'error.main' }}>
@@ -47,14 +58,12 @@ export function BrowserPushControl({ status, pending, failed, onTurnOn, onTurnOf
           </Typography>
         )}
       </Stack>
-      {status !== 'blocked' && (
-        <Switch
-          checked={on}
-          disabled={pending}
-          onChange={(_, checked) => (checked ? onTurnOn() : onTurnOff())}
-          slotProps={{ input: { 'aria-labelledby': labelId, 'aria-describedby': descriptionId } }}
-        />
-      )}
+      <Switch
+        checked={on}
+        disabled={pending || !SWITCHABLE.has(status)}
+        onChange={(_, checked) => (checked ? onTurnOn() : onTurnOff())}
+        slotProps={{ input: { 'aria-labelledby': labelId, 'aria-describedby': descriptionId } }}
+      />
     </Stack>
   );
 }

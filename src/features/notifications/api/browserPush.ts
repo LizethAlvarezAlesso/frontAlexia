@@ -8,6 +8,8 @@ const FIREBASE_APP_NAME = 'alexia-push';
 export const PUSH_MESSAGE_TYPE = 'alexia:notification';
 
 export type BrowserPushPermission = 'granted' | 'denied' | 'default';
+/** `unconfigured`: falta la configuración de Firebase (o se usan mocks); `unsupported`: el navegador no puede. */
+export type BrowserPushAvailability = 'available' | 'unconfigured' | 'unsupported';
 
 /**
  * Notificaciones del navegador con Firebase Cloud Messaging (ADR-020 del backend). Firebase se
@@ -15,8 +17,8 @@ export type BrowserPushPermission = 'granted' | 'denied' | 'default';
  * se envía únicamente al backend y nunca se registra en logs ni se guarda en el almacenamiento.
  */
 export interface BrowserPush {
-  /** Hay configuración y el navegador soporta service workers, Push API y Notification. */
-  isAvailable(): Promise<boolean>;
+  /** Si hay configuración y el navegador soporta service workers, Push API y Notification. */
+  availability(): Promise<BrowserPushAvailability>;
   permission(): BrowserPushPermission;
   /** Pide permiso si hace falta. `null` si la persona no lo concede. */
   obtainToken(): Promise<string | null>;
@@ -71,10 +73,11 @@ async function tokenFor() {
 }
 
 export const browserPush: BrowserPush = {
-  async isAvailable() {
-    if (env.push === null || !browserSupportsPush()) return false;
+  async availability() {
+    if (env.push === null) return 'unconfigured';
+    if (!browserSupportsPush()) return 'unsupported';
     const { isSupported } = await import('firebase/messaging');
-    return isSupported();
+    return (await isSupported()) ? 'available' : 'unsupported';
   },
   permission: () => (browserSupportsPush() ? Notification.permission : 'denied'),
   async obtainToken() {

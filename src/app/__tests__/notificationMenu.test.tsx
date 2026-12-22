@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotificationMenu } from '@features/notifications';
@@ -41,6 +41,7 @@ describe('Campana de notificaciones', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Notificaciones' });
     expect(await within(dialog).findByText('Ahora administras un grupo de seguridad')).toBeInTheDocument();
+    expect(within(dialog).getByRole('tab', { name: 'Sin leer (2)' })).toBeInTheDocument();
     expect(within(dialog).getByText('Datos de demostración')).toBeInTheDocument();
 
     await user.click(
@@ -55,6 +56,26 @@ describe('Campana de notificaciones', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'Marcar todas como leídas' }));
     expect(await screen.findByRole('button', { name: 'Notificaciones', hidden: true })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Marcar todas como leídas' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Marcar todas como leídas' })).toBeDisabled();
+  });
+
+  // Corre después de la prueba anterior: el adaptador ya tiene todas leídas.
+  it('filtra sin leer, muestra «Estás al día» y devuelve el foco a la campana', async () => {
+    const user = renderMenu();
+    const bell = await screen.findByRole('button', { name: 'Notificaciones' });
+    await user.click(bell);
+    const dialog = await screen.findByRole('dialog', { name: 'Notificaciones' });
+    expect(await within(dialog).findAllByRole('listitem')).toHaveLength(3);
+
+    await user.click(within(dialog).getByRole('tab', { name: 'Sin leer' }));
+    expect(within(dialog).getByRole('tab', { name: 'Sin leer' })).toHaveAttribute('aria-selected', 'true');
+    expect(await within(dialog).findByText('Estás al día')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Marcar todas como leídas' })).toBeDisabled();
+    // Sin Firebase (mocks) los avisos se explican, pero no se ofrecen.
+    expect(within(dialog).getByRole('switch', { name: 'Avisos del navegador' })).toBeDisabled();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(bell).toHaveFocus();
   });
 });

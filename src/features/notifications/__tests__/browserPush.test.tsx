@@ -3,10 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BrowserPushPermission } from '../api/browserPush';
+import type { BrowserPushAvailability, BrowserPushPermission } from '../api/browserPush';
 
 const fake = vi.hoisted(() => ({
-  available: true,
+  availability: 'available' as BrowserPushAvailability,
   permission: 'default' as BrowserPushPermission,
   token: 'fcm:token-1' as string | null,
   listener: null as (() => void) | null,
@@ -16,7 +16,7 @@ const fake = vi.hoisted(() => ({
 }));
 vi.mock('../api/browserPush', () => ({
   browserPush: {
-    isAvailable: () => Promise.resolve(fake.available),
+    availability: () => Promise.resolve(fake.availability),
     permission: () => fake.permission,
     obtainToken: fake.obtainToken,
     currentToken: fake.currentToken,
@@ -55,11 +55,11 @@ function renderWithClient(ui: ReactNode) {
   return { invalidate };
 }
 
-const toggle = () => screen.findByRole('switch', { name: 'Avisos en este navegador' });
+const toggle = () => screen.findByRole('switch', { name: 'Avisos del navegador' });
 
 beforeEach(() => {
   window.localStorage.clear();
-  fake.available = true;
+  fake.availability = 'available';
   fake.permission = 'default';
   fake.token = 'fcm:token-1';
   fake.obtainToken.mockReset().mockImplementation(() => {
@@ -75,11 +75,22 @@ beforeEach(() => {
 });
 
 describe('avisos del navegador', () => {
-  it('no se ofrecen sin configuración, sin soporte o sin la bandeja', async () => {
-    fake.available = false;
+  it.each([
+    ['unconfigured', 'Servicio no disponible por ahora.'],
+    ['unsupported', 'Este navegador no admite avisos.'],
+  ] as const)('sin servicio o sin soporte (%s) lo explican y no se pueden activar', async (availability, text) => {
+    fake.availability = availability;
     renderWithClient(<Harness />);
-    await waitFor(() => expect(screen.queryByRole('switch')).not.toBeInTheDocument());
-    expect(screen.queryByText('Avisos en este navegador')).not.toBeInTheDocument();
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(await toggle()).toBeDisabled();
+    expect(fake.obtainToken).not.toHaveBeenCalled();
+  });
+
+  it('no piden permiso solo por mostrarse', async () => {
+    renderWithClient(<Harness />);
+    expect(await screen.findByText(/El navegador te pedirá permiso/)).toBeInTheDocument();
+    expect(await toggle()).toBeEnabled();
+    expect(fake.obtainToken).not.toHaveBeenCalled();
   });
 
   it('se activan a pedido: piden permiso y registran el navegador', async () => {
@@ -101,8 +112,8 @@ describe('avisos del navegador', () => {
     });
     renderWithClient(<Harness />);
     await userEvent.click(await toggle());
-    expect(await screen.findByText(/Bloqueaste los avisos de este sitio/)).toBeInTheDocument();
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(await screen.findByText(/Bloqueados en este navegador/)).toBeInTheDocument();
+    expect(await toggle()).toBeDisabled();
     expect(api.registerDevice).not.toHaveBeenCalled();
   });
 

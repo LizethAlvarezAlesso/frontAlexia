@@ -1,111 +1,69 @@
-import type { ReactNode } from 'react';
-import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
-import DraftsOutlined from '@mui/icons-material/DraftsOutlined';
-import ErrorOutlineOutlined from '@mui/icons-material/ErrorOutlineOutlined';
-import InfoOutlined from '@mui/icons-material/InfoOutlined';
-import MarkEmailUnreadOutlined from '@mui/icons-material/MarkEmailUnreadOutlined';
+import DoneAllOutlined from '@mui/icons-material/DoneAllOutlined';
 import NotificationsNoneOutlined from '@mui/icons-material/NotificationsNoneOutlined';
-import WarningAmberOutlined from '@mui/icons-material/WarningAmberOutlined';
 import Box from '@mui/material/Box';
-import IconButton from '@mui/material/IconButton';
 import Skeleton from '@mui/material/Skeleton';
 import Stack from '@mui/material/Stack';
-import Tooltip from '@mui/material/Tooltip';
-import Typography from '@mui/material/Typography';
-import { formatRelativeTime } from '@shared/lib';
 import { EmptyState } from '@shared/ui';
-import type { AppNotification, NotificationKind } from '../types';
-
-const KINDS: Record<NotificationKind, { label: string; color: string; icon: ReactNode }> = {
-  info: { label: 'Información', color: 'primary.main', icon: <InfoOutlined fontSize="small" /> },
-  success: { label: 'Completado', color: 'statusText.success', icon: <CheckCircleOutlined fontSize="small" /> },
-  warning: { label: 'Aviso', color: 'statusText.warning', icon: <WarningAmberOutlined fontSize="small" /> },
-  error: { label: 'Alerta', color: 'statusText.error', icon: <ErrorOutlineOutlined fontSize="small" /> },
-};
+import type { AppNotification, NotificationStatusFilter } from '../types';
+import { NotificationItem } from './NotificationItem';
+import { notificationCard } from './notificationPanel.styles';
 
 interface NotificationListProps {
   notifications: AppNotification[];
   loading?: boolean;
+  /** Filtro activo: cambia el mensaje cuando no hay nada que mostrar. */
+  filter?: NotificationStatusFilter;
   /** Id de la notificación que se está actualizando, si hay alguna. */
   pendingId?: number | null;
   onToggleRead?: (notification: AppNotification) => void;
 }
 
-export function NotificationList({ notifications, loading = false, pendingId = null, onToggleRead }: NotificationListProps) {
+const EMPTY = {
+  all: { icon: <NotificationsNoneOutlined fontSize="large" />, title: 'No tienes notificaciones', description: 'Aquí aparecerán los avisos sobre tu cuenta.' },
+  unread: { icon: <DoneAllOutlined fontSize="large" />, title: 'Estás al día', description: 'No tienes notificaciones sin leer.' },
+} as const;
+
+/** Listado de tarjetas, con sus estados de carga y vacío. */
+export function NotificationList({
+  notifications,
+  loading = false,
+  filter = 'all',
+  pendingId = null,
+  onToggleRead,
+}: NotificationListProps) {
   if (loading) {
     return (
-      <Stack aria-busy sx={{ gap: 2, p: 2 }}>
+      <Stack aria-busy aria-label="Cargando notificaciones" sx={{ gap: 1, p: 0 }}>
         {[1, 2, 3].map((row) => (
-          <div key={row}>
-            <Skeleton width="55%" />
-            <Skeleton width="90%" />
-          </div>
+          // Mismas medidas que una tarjeta real, para que nada salte al cargar.
+          <Stack key={row} direction="row" sx={(theme) => ({ ...notificationCard(theme, false), gap: 1.5 })}>
+            <Skeleton variant="rounded" width={40} height={40} sx={{ borderRadius: '10px', flexShrink: 0 }} />
+            <Box sx={{ flex: 1 }}>
+              <Skeleton width="60%" />
+              <Skeleton width="95%" />
+              <Skeleton width="30%" />
+            </Box>
+          </Stack>
         ))}
       </Stack>
     );
   }
 
   if (notifications.length === 0) {
-    return (
-      <EmptyState
-        icon={<NotificationsNoneOutlined fontSize="large" />}
-        title="Estás al día"
-        description="Aquí aparecerán tus notificaciones."
-      />
-    );
+    const empty = EMPTY[filter];
+    return <EmptyState icon={empty.icon} title={empty.title} description={empty.description} />;
   }
 
   return (
-    <Stack component="ul" sx={{ m: 0, p: 0, listStyle: 'none' }}>
-      {notifications.map((notification) => {
-        const { id, kind, title, message, createdAt, read } = notification;
-        const toggleLabel = read ? `Marcar «${title}» como no leída` : `Marcar «${title}» como leída`;
-        return (
-          <Stack
-            key={id}
-            component="li"
-            direction="row"
-            sx={{
-              gap: 1.5,
-              px: 2,
-              py: 1.5,
-              borderTop: 1,
-              borderColor: 'divider',
-              bgcolor: read ? undefined : 'action.hover',
-            }}
-          >
-            <Box role="img" aria-label={KINDS[kind].label} sx={{ pt: 0.25, color: KINDS[kind].color }}>
-              {KINDS[kind].icon}
-            </Box>
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Typography variant="body2" sx={{ fontWeight: read ? 500 : 700, overflowWrap: 'anywhere' }}>
-                {title}
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'text.secondary', overflowWrap: 'anywhere' }}>
-                {message}
-              </Typography>
-              <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                <time dateTime={createdAt}>{formatRelativeTime(createdAt)}</time>
-                {!read && ' · Sin leer'}
-              </Typography>
-            </Box>
-            {onToggleRead && (
-              <Tooltip title={read ? 'Marcar como no leída' : 'Marcar como leída'}>
-                <span>
-                  <IconButton
-                    size="small"
-                    aria-label={toggleLabel}
-                    disabled={pendingId === id}
-                    onClick={() => onToggleRead(notification)}
-                  >
-                    {read ? <MarkEmailUnreadOutlined fontSize="small" /> : <DraftsOutlined fontSize="small" />}
-                  </IconButton>
-                </span>
-              </Tooltip>
-            )}
-          </Stack>
-        );
-      })}
+    <Stack component="ul" aria-label="Notificaciones" sx={{ m: 0, p: 0, listStyle: 'none', gap: 1 }}>
+      {notifications.map((notification) => (
+        <NotificationItem
+          key={notification.id}
+          notification={notification}
+          pending={pendingId === notification.id}
+          onToggleRead={onToggleRead}
+        />
+      ))}
     </Stack>
   );
 }

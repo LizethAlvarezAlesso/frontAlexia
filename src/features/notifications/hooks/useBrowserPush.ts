@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { browserPush, type BrowserPushPermission } from '../api/browserPush';
+import { browserPush, type BrowserPushAvailability, type BrowserPushPermission } from '../api/browserPush';
 import { notificationsApi } from '../api/notifications.api';
 import { notificationsQueryKeys } from '../query-keys';
 
@@ -24,16 +24,25 @@ const writeOptOut = (value: boolean) => {
 };
 
 /**
- * - `unavailable`: sin configuración o el navegador no lo soporta (no se muestra nada).
+ * - `checking`: aún se comprueba si el navegador puede recibir avisos.
+ * - `unconfigured`: el servicio no está configurado (o se usan mocks): no se ofrece.
+ * - `unsupported`: el navegador no admite avisos.
  * - `blocked`: la persona bloqueó las notificaciones del sitio; solo se cambia desde el navegador.
- * - `off` / `on`: avisos de este navegador apagados o encendidos.
+ * - `prompt`: apagados y el navegador pedirá permiso al activarlos.
+ * - `off` / `on`: apagados (con permiso ya concedido) o encendidos.
  */
-export type BrowserPushStatus = 'unavailable' | 'blocked' | 'off' | 'on';
+export type BrowserPushStatus = 'checking' | 'unconfigured' | 'unsupported' | 'blocked' | 'prompt' | 'off' | 'on';
 
-function statusOf(available: boolean, permission: BrowserPushPermission, optedOut: boolean): BrowserPushStatus {
-  if (!available) return 'unavailable';
+function statusOf(
+  availability: BrowserPushAvailability | undefined,
+  permission: BrowserPushPermission,
+  optedOut: boolean,
+): BrowserPushStatus {
+  if (availability === undefined) return 'checking';
+  if (availability !== 'available') return availability;
   if (permission === 'denied') return 'blocked';
-  return permission === 'granted' && !optedOut ? 'on' : 'off';
+  if (permission === 'default') return 'prompt';
+  return optedOut ? 'off' : 'on';
 }
 
 /**
@@ -45,14 +54,15 @@ export function useBrowserPush(enabled: boolean) {
   const queryClient = useQueryClient();
   const [optedOut, setOptedOut] = useState(readOptOut);
   const [permission, setPermission] = useState<BrowserPushPermission>(() => browserPush.permission());
-  const { data: available = false } = useQuery({
+  const { data: availability } = useQuery({
     queryKey: notificationsQueryKeys.browserPushAvailability(),
-    queryFn: () => browserPush.isAvailable(),
+    queryFn: () => browserPush.availability(),
     enabled,
     staleTime: Infinity,
     retry: false,
   });
-  const status = statusOf(enabled && available, permission, optedOut);
+  const available = enabled && availability === 'available';
+  const status = statusOf(availability, permission, optedOut);
 
   // Refresca el registro al entrar con los avisos encendidos.
   useEffect(() => {
@@ -73,11 +83,11 @@ export function useBrowserPush(enabled: boolean) {
 
   // Una notificación recibida actualiza al momento el contador y la bandeja.
   useEffect(() => {
-    if (!enabled || !available) return;
+    if (!available) return;
     return browserPush.onMessage(() => {
       void queryClient.invalidateQueries({ queryKey: notificationsQueryKeys.all });
     });
-  }, [enabled, available, queryClient]);
+  }, [available, queryClient]);
 
   const turnOn = useMutation({
     mutationFn: async () => {
